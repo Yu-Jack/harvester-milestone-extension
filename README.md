@@ -29,3 +29,26 @@ Only `harvester/*` issues count; the first non-[EPIC] issue is the primary one.
 - `👀 N reviewers` (popup rows): how many people submitted any review (approve, request changes,
   comment, inline comments), excluding bots and the PR author; hover for names and their latest state.
   Hidden when nobody reviewed yet, and without a token (needs GraphQL review data).
+
+## Code layout
+
+```
+manifest.json
+src/
+  lib/          GitHub data layer (ES modules, no DOM)
+    config.js       org name, cache TTL
+    github.js       gql / rest helpers, rate-limit errors
+    refs.js         find issue refs in a PR body
+    upstream.js     PR -> upstream issue + milestone
+    reviews.js      your review state, review tiers, reviewer summary
+    pulls.js        list open PRs, single PR lookup
+    issue-prs.js    issue -> PRs that fix or mention it
+    milestones.js   milestone sorting, default target
+    group.js        group PRs by milestone
+    index.js        public API used by popup / background
+  shared/       storage.js (settings + issue cache), tooltip.js
+  background/   service worker answering the content script
+  popup/        popup UI: state, render, chips, pickers, menu
+  options/      options page
+  content/      PR / issue page badges (classic scripts sharing window.HUM)
+```

@@ -10,25 +10,27 @@
     "https://api.github.com/*"
   ],
   "background": {
-    "service_worker": "background.js",
+    "service_worker": "src/background/background.js",
     "type": "module"
   },
   "action": {
-    "default_popup": "popup.html",
+    "default_popup": "src/popup/popup.html",
     "default_title": "Upstream milestone"
   },
-  "options_page": "options.html",
+  "options_page": "src/options/options.html",
   "content_scripts": [
     {
       "matches": [
         "https://github.com/harvester/*"
       ],
       "js": [
-        "tooltip.js",
-        "content.js"
+        "src/shared/tooltip.js",
+        "src/content/anchors.js",
+        "src/content/badges.js",
+        "src/content/content.js"
       ],
       "css": [
-        "content.css"
+        "src/content/content.css"
       ],
       "run_at": "document_idle"
     }

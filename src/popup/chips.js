@@ -1,0 +1,50 @@
+// Small labels ("chips") on each PR row.
+
+import { MAIN_REPO, ORG, esc, normMs } from '../lib/index.js';
+
+export const shortRepo = repo => repo.replace(`${ORG}/`, '');
+const chip = (cls, text, tip) => `<span class="chip ${cls}" title="${esc(tip)}">${text}</span>`;
+
+/** "⬆ #12088 · v1.10.0" — green when it's the target milestone, yellow without a milestone. */
+export function upstreamChip(pr, target) {
+  const up = pr.upstream;
+  if (!up) return chip('warn', 'No upstream issue', 'No harvester issue in linked issues or the PR body');
+  const ms = pr.upstreamMilestone;
+  const cls = !ms ? 'warn' : normMs(ms) === normMs(target) ? 'ok' : 'other';
+  const repo = up.repository.nameWithOwner === MAIN_REPO ? '' : shortRepo(up.repository.nameWithOwner);
+  return `<a class="chip ${cls}" href="${esc(up.url)}" target="_blank" title="${esc(up.title)}">⬆ ${esc(repo)}#${up.number} · ${esc(ms || 'No milestone yet')}</a>`;
+}
+
+/** Your own review: Approved / Changes requested (+ Updated since your review) / dismissed. */
+export function myReviewChips(rv) {
+  if (!rv) return '';
+  const updated = chip('warn', '🔄 Updated since your review', 'The author pushed commits after your review');
+  if (rv.dismissed) {
+    const what = { APPROVED: 'Approval', CHANGES_REQUESTED: 'Changes request' }[rv.dismissed] || 'Review';
+    return chip('info', `⊘ ${what} dismissed`, `Your ${what.toLowerCase()} was dismissed (usually by a new push)`) + updated;
+  }
+  if (rv.state === 'CHANGES_REQUESTED') return chip('bad', '✗ Changes requested', 'You requested changes') + (rv.updated ? updated : '');
+  if (rv.state === 'APPROVED') return chip('ok', '✓ Approved', 'You approved this PR');
+  return '';
+}
+
+const REVIEW_ICON = { APPROVED: '✓', CHANGES_REQUESTED: '✗', COMMENTED: '💬', DISMISSED: '⊘' };
+
+/** "👀 N reviewers" — hidden when nobody reviewed yet, or without a token (no review data). */
+export function reviewersChip(reviewers) {
+  if (!reviewers?.length) return '';
+  const tip = reviewers.map(r => `${REVIEW_ICON[r.state] || '•'} ${r.login}`).join('\n');
+  return chip('other', `👀 ${reviewers.length} reviewer${reviewers.length > 1 ? 's' : ''}`, tip);
+}
+
+/** "👥 dev" when only the team (not you) was asked. */
+export function teamChip(pr, team) {
+  if (!pr.viaTeam) return '';
+  const t = team || 'team';
+  return chip('team', `👥 ${esc(t.split('/').pop())}`, `Review requested from the ${t} team, not you personally`);
+}
+
+/** "↻ Re-review" when your review is requested again (not shown when the author is already waiting on you). */
+export function reReviewChip(rv) {
+  return rv?.reReview && rv.tier !== 0 ? chip('info', '↻ Re-review', 'You reviewed this before and your review is requested again') : '';
+}
