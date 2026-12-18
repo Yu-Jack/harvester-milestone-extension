@@ -48,8 +48,9 @@ function installTooltips({ root = document, scope = null, prefix = 'tip' } = {})
   });
   root.addEventListener('click', e => {
     const el = target(e);
-    if (el && !el.closest('a, button')) { // links still navigate; other chips pin their tooltip
-      e.preventDefault();
+    // Plain labels pin their tooltip on click. Interactive elements (links, buttons, checkboxes and their
+    // <label>, <summary>) keep their normal behavior — never preventDefault here.
+    if (el && !el.closest('a, button, label, input, select, textarea, summary')) {
       if (pinned && current === el) return hide();
       show(el);
       pinned = true;
