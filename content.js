@@ -3,6 +3,7 @@
   const PR_RE = /^\/(harvester)\/([^/]+)\/pull\/(\d+)/;
   const ISSUE_RE = /^\/(harvester)\/([^/]+)\/issues\/(\d+)/;
   const META_RE = /wants to merge|merged \d+ commits?|commits? into/;
+  window.humTooltip({ scope: '.hum-host', prefix: 'hum' });
   let current = null; // key of the page ("pr:…" / "issue:…") we're rendering for
   let result = null;  // last response for that PR
 

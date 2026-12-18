@@ -95,3 +95,11 @@ summary .done-count + .count { margin-left: 0; }
 .menu::-webkit-scrollbar { width: 6px; }
 .menu::-webkit-scrollbar-thumb { background: #d0d7de; border-radius: 3px; }
 .menu::-webkit-scrollbar-track { background: transparent; }
+
+.tip-tooltip { position: absolute; z-index: 2147483647; max-width: 360px; padding: 6px 9px; border-radius: 6px;
+  background: #1f2328; color: #fff; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  white-space: pre-line; pointer-events: none; box-shadow: 0 4px 12px rgba(31, 35, 40, .25); }
+.tip-tooltip[hidden] { display: none; }
+[data-tip], [title] { cursor: help; }
+a[data-tip], a[title], button[data-tip], button[title] { cursor: pointer; }
+.chk[hidden] { display: none; }

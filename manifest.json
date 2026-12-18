@@ -3,16 +3,33 @@
   "name": "Harvester Upstream Milestone",
   "version": "0.1.0",
   "description": "List Harvester PRs by the milestone of their upstream issue, and show it on each PR page.",
-  "permissions": ["storage"],
-  "host_permissions": ["https://api.github.com/*"],
-  "background": { "service_worker": "background.js", "type": "module" },
-  "action": { "default_popup": "popup.html", "default_title": "Upstream milestone" },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://api.github.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Upstream milestone"
+  },
   "options_page": "options.html",
   "content_scripts": [
     {
-      "matches": ["https://github.com/harvester/*"],
-      "js": ["content.js"],
-      "css": ["content.css"],
+      "matches": [
+        "https://github.com/harvester/*"
+      ],
+      "js": [
+        "tooltip.js",
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
       "run_at": "document_idle"
     }
   ]

@@ -5,6 +5,7 @@ import { createMenu } from './menu.js';
 const $ = id => document.getElementById(id);
 const out = $('out');
 if (location.hash === '#tab') document.body.classList.add('tab');
+window.humTooltip({ prefix: 'tip' });
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ago = iso => {
@@ -203,11 +204,11 @@ function row(pr) {
   </li>`;
 }
 
-const REVIEW_ICON = { APPROVED: '✓', CHANGES_REQUESTED: '✗', COMMENTED: '💬', DISMISSED: '⊘' };
 // "👀 N reviewers" — hidden when nobody reviewed yet, or without a token (no review data).
 function reviewersChip(reviewers) {
   if (!reviewers?.length) return '';
-  const tip = reviewers.map(r => `${REVIEW_ICON[r.state] || '•'} ${r.login}`).join('\n');
+  const icon = { APPROVED: '✓', CHANGES_REQUESTED: '✗', COMMENTED: '💬', DISMISSED: '⊘' };
+  const tip = reviewers.map(r => `${icon[r.state] || '•'} ${r.login}`).join('\n');
   return `<span class="chip other" title="${esc(tip)}">👀 ${reviewers.length} reviewer${reviewers.length > 1 ? 's' : ''}</span>`;
 }
 
