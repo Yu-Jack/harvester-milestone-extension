@@ -17,3 +17,4 @@
 .hum-badge.pr-closed { background: #ffebe9; color: #cf222e; border-color: #ffcecb; text-decoration: line-through !important; }
 .hum-more { font-size: 12px; color: #59636e; cursor: help; border-bottom: 1px dotted #8c959f; }
 .hum-host.hum-issue-line { display: flex; margin: 0 0 12px; }
+.hum-host:not(.hum-issue-line) { flex-wrap: nowrap; flex-shrink: 0; white-space: nowrap; }

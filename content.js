@@ -48,19 +48,26 @@
     return `<span class="hum-badge warn" title="${esc(result.error)}">${label}: ${esc(text)}</span>`;
   }
 
+  const REVIEW_ICON = { APPROVED: '✓', CHANGES_REQUESTED: '✗', COMMENTED: '💬', DISMISSED: '⊘' };
+  function reviewersBadge(reviewers) {
+    if (!reviewers?.length) return '';
+    const tip = reviewers.map(r => `${REVIEW_ICON[r.state] || '•'} ${r.login}`).join('\n');
+    return `<span class="hum-badge other" title="${esc(tip)}">👀 ${reviewers.length} reviewer${reviewers.length > 1 ? 's' : ''}</span>`;
+  }
+
   function badgeHTML() {
     if (current?.startsWith('issue:')) return issueHTML();
     if (!result) return `<span class="hum-badge load">⬆ Upstream milestone…</span>`;
     if (result.error) return errorHTML('⬆ Upstream');
     const { pr, target } = result;
     const up = pr.upstream;
-    if (!up) return `<span class="hum-badge warn" title="No issue found in linked issues or the Related Issue section">⬆ No upstream issue · No milestone yet</span>`;
+    if (!up) return `<span class="hum-badge warn" title="No issue found in linked issues or the Related Issue section">⬆ No upstream issue · No milestone yet</span>` + reviewersBadge(pr.reviewers);
     const ms = pr.upstreamMilestone;
     const cls = !ms ? 'warn' : target && norm(ms) === norm(target) ? 'ok' : 'other';
     const repo = up.repository.nameWithOwner === 'harvester/harvester' ? '' : up.repository.nameWithOwner.replace('harvester/', '');
     const tip = `${up.title}${target ? `\nYour target: ${target}` : ''}${pr.issues.length > 1 ? `\nAlso refs: ${pr.issues.filter(i => i.url !== up.url).map(i => '#' + i.number).join(', ')}` : ''}`;
     return `<a class="hum-badge ${cls}" href="${esc(up.url)}" title="${esc(tip)}">
-      <span class="hum-label">⬆ Upstream</span> ${esc(repo)}#${up.number} · <b>${esc(ms || 'No milestone yet')}</b></a>`;
+      <span class="hum-label">⬆ Upstream</span> ${esc(repo)}#${up.number} · <b>${esc(ms || 'No milestone yet')}</b></a>` + reviewersBadge(pr.reviewers);
   }
 
   // Issue pages: the header row clips extra content, so use a line of its own above the issue body.

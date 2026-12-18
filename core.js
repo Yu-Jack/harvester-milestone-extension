@@ -111,6 +111,7 @@ const PR_FIELDS = `
     nodes { number title url state repository { nameWithOwner } milestone { title } }
   }
   headRefOid
+  reviews(first: 100) { nodes { state author { login __typename } } }
   latestOpinionatedReviews(first: 50) { nodes { state submittedAt commit { oid } author { login } } }
   timelineItems(itemTypes: [REVIEW_DISMISSED_EVENT], last: 20) {
     nodes { ... on ReviewDismissedEvent { createdAt previousReviewState review { author { login } } } }
@@ -198,6 +199,25 @@ async function resolveRefs(token, refs) {
 }
 
 // Attach `upstream` (primary issue) and `otherIssues` to each PR.
+// People who submitted any review (approve / request changes / comment / inline comments), excluding bots and
+// the PR author (their replies in review threads are recorded as reviews too). Only available via GraphQL.
+// pr.reviewers = [{ login, state }] where state is their latest approve/request-changes/dismissed, else COMMENTED.
+const isBotLogin = a => a?.__typename === 'Bot' || /\[bot\]$|-bot$|^copilot/i.test(a?.login || '');
+function summarizeReviewers(pr) {
+  if (!pr.reviews) return;
+  const author = pr.author?.login?.toLowerCase();
+  const byUser = new Map();
+  for (const r of pr.reviews.nodes) {
+    const login = r.author?.login;
+    if (!login || isBotLogin(r.author) || login.toLowerCase() === author) continue;
+    const prev = byUser.get(login);
+    // A later comment doesn't hide an earlier approve / request changes.
+    byUser.set(login, r.state === 'COMMENTED' && prev && prev !== 'COMMENTED' ? prev : r.state);
+  }
+  pr.reviewers = [...byUser].map(([login, state]) => ({ login, state }));
+  delete pr.reviews;
+}
+
 const isEpic = i => /^\s*\[epic\]/i.test(i.title);
 
 async function annotate(token, prs, cache = new Map()) {
@@ -236,6 +256,7 @@ async function annotate(token, prs, cache = new Map()) {
     // Primary = first non-Epic issue; fall back to the first issue.
     pr.upstream = pr.issues.find(i => !isEpic(i)) || pr.issues[0] || null;
     pr.upstreamMilestone = pr.upstream?.milestone?.title || null;
+    summarizeReviewers(pr);
     delete pr.body;
     delete pr.closingIssuesReferences;
   }

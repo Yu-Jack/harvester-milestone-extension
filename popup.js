@@ -192,6 +192,7 @@ function row(pr) {
   } else if (rv?.state === 'APPROVED') {
     reviewChip = `<span class="chip ok" title="You approved this PR">✓ Approved</span>`;
   }
+  reviewChip += reviewersChip(pr.reviewers);
   if (pr.viaTeam) reviewChip += `<span class="chip team" title="Review requested from the ${esc(last?.team || 'team')} team, not you personally">👥 ${esc((last?.team || 'team').split('/').pop())}</span>`;
   if (rv?.reReview && rv.tier !== 0) reviewChip += `<span class="chip info" title="You reviewed this before and your review is requested again">↻ Re-review</span>`;
   if (pr.issues?.length > 1) extra.push(`also #${pr.issues.filter(i => i.url !== up.url).map(i => i.number).join(', #')}`);
@@ -200,6 +201,14 @@ function row(pr) {
     <a class="pr" href="${esc(pr.url)}" target="_blank" title="${esc(pr.title)}"><span class="repo">${esc(short(pr.repository.nameWithOwner))}#${pr.number}</span>${esc(pr.title)}</a>
     <div class="sub">${chip}${reviewChip}<span>@${esc(pr.author?.login)}</span><span>${ago(pr.updatedAt)}</span>${extra.map(x => `<span>${x}</span>`).join('')}</div>
   </li>`;
+}
+
+const REVIEW_ICON = { APPROVED: '✓', CHANGES_REQUESTED: '✗', COMMENTED: '💬', DISMISSED: '⊘' };
+// "👀 N reviewers" — hidden when nobody reviewed yet, or without a token (no review data).
+function reviewersChip(reviewers) {
+  if (!reviewers?.length) return '';
+  const tip = reviewers.map(r => `${REVIEW_ICON[r.state] || '•'} ${r.login}`).join('\n');
+  return `<span class="chip other" title="${esc(tip)}">👀 ${reviewers.length} reviewer${reviewers.length > 1 ? 's' : ''}</span>`;
 }
 
 function reviewSummary(prs) {
