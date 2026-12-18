@@ -28,7 +28,8 @@ Only `harvester/*` issues count; the first non-[EPIC] issue is the primary one.
   the option is grayed out.
 - `👀 N reviewers` (popup rows): how many people submitted any review (approve, request changes,
   comment, inline comments), excluding bots and the PR author; hover for names and their latest state.
-  Hidden when nobody reviewed yet, and without a token (needs GraphQL review data).
+  Hidden when nobody reviewed yet, and without a token (needs GraphQL review data). Within each tier, PRs others
+  already reviewed sort after the unreviewed ones: personal → personal reviewed → team → team reviewed.
 
 ## Code layout
 

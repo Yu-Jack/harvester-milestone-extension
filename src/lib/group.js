@@ -3,10 +3,14 @@
 import { compareMs, normMs } from './milestones.js';
 import { TIER } from './reviews.js';
 
-/** Within a group: waiting on you → to review → done; personal requests before team-only; newest first. */
+/**
+ * Within a group: waiting on you → to review → done. Inside a tier:
+ * personal, nobody reviewed → personal, already reviewed by others → team-only (same split) ; newest first.
+ */
+const rank = p => (p.viaTeam ? 2 : 0) + (p.reviewers?.length ? 1 : 0);
 function byPriority(a, b) {
   const tier = p => p.myReview?.tier ?? TIER.TO_REVIEW;
-  return (tier(a) - tier(b)) || (!!a.viaTeam - !!b.viaTeam) || b.updatedAt.localeCompare(a.updatedAt);
+  return (tier(a) - tier(b)) || (rank(a) - rank(b)) || b.updatedAt.localeCompare(a.updatedAt);
 }
 
 /** { target: {title, prs}, others: [{title, prs}] (newest version first), none: {title, prs} } */
