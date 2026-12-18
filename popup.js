@@ -135,17 +135,22 @@ function row(pr) {
     chip = `<a class="chip ${cls}" href="${esc(up.url)}" target="_blank" title="${esc(up.title)}">⬆ ${esc(upRepo)}#${up.number} · ${esc(ms || 'No milestone yet')}</a>`;
   }
   const extra = [];
-  if (pr.issues?.length > 1) extra.push(`also #${pr.issues.filter(i => i !== up).map(i => i.number).join(', #')}`);
+  const rv = pr.myReview;
+  let reviewChip = '';
+  if (rv?.reReview) reviewChip = `<span class="chip info" title="You reviewed this before and your review is requested again">↻ Re-review</span>`;
+  else if (rv?.state === 'APPROVED') reviewChip = `<span class="chip ok" title="You approved this PR">✓ Approved</span>`;
+  else if (rv?.state === 'CHANGES_REQUESTED') reviewChip = `<span class="chip bad" title="You requested changes">✗ Changes requested</span>`;
+  if (pr.issues?.length > 1) extra.push(`also #${pr.issues.filter(i => i.url !== up.url).map(i => i.number).join(', #')}`);
   if (pr.milestone?.title) extra.push(`PR ms ${esc(pr.milestone.title)}`);
-  return `<li>
+  return `<li class="${rv?.done ? 'done' : ''}">
     <a class="pr" href="${esc(pr.url)}" target="_blank" title="${esc(pr.title)}"><span class="repo">${esc(short(pr.repository.nameWithOwner))}#${pr.number}</span>${esc(pr.title)}</a>
-    <div class="sub">${chip}<span>@${esc(pr.author?.login)}</span><span>${ago(pr.updatedAt)}</span>${extra.map(x => `<span>${x}</span>`).join('')}</div>
+    <div class="sub">${chip}${reviewChip}<span>@${esc(pr.author?.login)}</span><span>${ago(pr.updatedAt)}</span>${extra.map(x => `<span>${x}</span>`).join('')}</div>
   </li>`;
 }
 
 function group(g, { cls = '', open = false, icon = '' } = {}) {
   return `<details class="${cls}" ${open ? 'open' : ''}>
-    <summary>${icon}${esc(g.title)}<span class="count">${g.prs.length}</span></summary>
+    <summary>${icon}${esc(g.title)}${(n => n ? `<span class="done-count">${n} reviewed</span>` : '')(g.prs.filter(p => p.myReview?.done).length)}<span class="count">${g.prs.length}</span></summary>
     ${g.prs.length ? `<ul>${g.prs.map(row).join('')}</ul>` : `<div class="empty">No PRs for this milestone</div>`}
   </details>`;
 }

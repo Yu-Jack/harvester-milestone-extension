@@ -58,7 +58,7 @@
     const ms = pr.upstreamMilestone;
     const cls = !ms ? 'warn' : target && norm(ms) === norm(target) ? 'ok' : 'other';
     const repo = up.repository.nameWithOwner === 'harvester/harvester' ? '' : up.repository.nameWithOwner.replace('harvester/', '');
-    const tip = `${up.title}${target ? `\nYour target: ${target}` : ''}${pr.issues.length > 1 ? `\nAlso refs: ${pr.issues.filter(i => i !== up).map(i => '#' + i.number).join(', ')}` : ''}`;
+    const tip = `${up.title}${target ? `\nYour target: ${target}` : ''}${pr.issues.length > 1 ? `\nAlso refs: ${pr.issues.filter(i => i.url !== up.url).map(i => '#' + i.number).join(', ')}` : ''}`;
     return `<a class="hum-badge ${cls}" href="${esc(up.url)}" title="${esc(tip)}">
       <span class="hum-label">⬆ Upstream</span> ${esc(repo)}#${up.number} · <b>${esc(ms || 'No milestone yet')}</b></a>`;
   }

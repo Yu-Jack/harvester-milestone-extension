@@ -60,3 +60,9 @@ a.chip:hover { filter: brightness(.96); }
 #saveDefault { font-weight: 500; color: var(--muted); text-decoration: none; margin-left: 4px; }
 #saveDefault:hover { color: var(--blue); }
 #saveDefault.on { color: #9a6700; }
+.chip.bad { background: #ffebe9; color: #cf222e; border-color: #ffcecb; }
+.chip.info { background: #ddf4ff; color: #0550ae; border-color: #b6e3ff; }
+li.done { opacity: .6; }
+li.done:hover { opacity: 1; }
+summary .done-count { margin-left: auto; font-weight: 400; font-size: 11.5px; color: var(--muted); }
+summary .done-count + .count { margin-left: 0; }
