@@ -15,7 +15,7 @@ export function upstreamChip(pr, target) {
   return `<a class="chip ${cls}" href="${esc(up.url)}" target="_blank" title="${esc(up.title)}">⬆ ${esc(repo)}#${up.number} · ${esc(ms || 'No milestone yet')}</a>`;
 }
 
-/** Your own review: Approved / Changes requested (+ Updated since your review) / dismissed. */
+/** Your own review: Approved / Changes requested (+ Updated since your review) / dismissed / Commented / Author replied. */
 export function myReviewChips(rv) {
   if (!rv) return '';
   const updated = chip('warn', '🔄 Updated since your review', 'The author pushed commits after your review');
@@ -25,6 +25,8 @@ export function myReviewChips(rv) {
   }
   if (rv.state === 'CHANGES_REQUESTED') return chip('bad', '✗ Changes requested', 'You requested changes') + (rv.updated ? updated : '');
   if (rv.state === 'APPROVED') return chip('ok', '✓ Approved', 'You approved this PR');
+  if (rv.replied) return chip('warn', '💬 Author replied', 'The author wrote something after your latest comment');
+  if (rv.commented) return chip('other', '💬 Commented', 'You commented and nothing new from the author since');
   return '';
 }
 

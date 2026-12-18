@@ -38,24 +38,57 @@ async function readRestReview(pr, isMe, r) {
   }
 }
 
+/**
+ * GraphQL only, when there's no approve / request changes / dismissal: you only commented (a review, a thread reply
+ * or a conversation comment). Compared by time with your latest activity:
+ *   reReview  — your review (or the team's) was requested again after it, and is still requested
+ *   replied   — the PR author wrote something after it (any thread or conversation comment)
+ *   commented — neither: the ball is in the author's court
+ * A conversation comment doesn't clear a review request, hence times rather than "is it requested now".
+ */
+function readCommented(pr, isMe, isMyTeam, r, stillRequested) {
+  if (!pr.reviews || r.state || r.dismissed || isMe(pr.author?.login)) return; // not for your own PRs
+  const latest = (items, who, at) => items.filter(x => who(x)).map(at).filter(Boolean).sort().at(-1) || '';
+  const reviews = pr.reviews.nodes;
+  const comments = pr.comments?.nodes || [];
+  const mine = [latest(reviews, x => isMe(x.author?.login), x => x.submittedAt),
+    latest(comments, x => isMe(x.author?.login), x => x.createdAt)].sort().at(-1);
+  if (!mine) return;
+  r.reReview = false; // decided by time below, not by "reviewed before and requested now"
+  const asked = latest(pr.reviewRequests?.nodes || [], e => isMe(e.requestedReviewer?.login) ||
+    isMyTeam(e.requestedReviewer?.combinedSlug), e => e.createdAt);
+  if (stillRequested && asked > mine) { r.reReview = true; return; }
+  const author = pr.author?.login?.toLowerCase();
+  const isAuthor = login => !!author && login?.toLowerCase() === author;
+  const theirs = [latest(reviews, x => isAuthor(x.author?.login), x => x.submittedAt),
+    latest(comments, x => isAuthor(x.author?.login), x => x.createdAt)].sort().at(-1);
+  if (theirs > mine) r.replied = true;
+  else r.commented = true;
+}
+
 function tierOf(r, requested) {
-  if ((r.state === 'CHANGES_REQUESTED' && r.updated) || r.dismissed) return TIER.WAITING;
+  if ((r.state === 'CHANGES_REQUESTED' && r.updated) || r.dismissed || r.replied) return TIER.WAITING;
+  if (r.commented) return TIER.DONE;
   if (r.state && !requested) return TIER.DONE;
   return TIER.TO_REVIEW;
 }
 
 /**
- * pr.myReview = { state, updated, dismissed, reReview, tier, done }
+ * pr.myReview = { state, updated, dismissed, commented, replied, reReview, tier, done }
  *   state:     'APPROVED' | 'CHANGES_REQUESTED' | null — the reviewer's latest approve / request-changes review
  *   updated:   new commits since that review (head commit differs from the reviewed commit)
  *   dismissed: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW' (REST: kind unknown) | null — dismissed, no newer one
+ *   commented: only commented (no approve / request changes), and nothing new since — see readCommented
+ *   replied:   only commented, and the PR author wrote something after your latest comment
  *   reReview:  reviewed before and review requested again
- *   tier:      TIER.WAITING (changes requested + updated, or dismissed) | TIER.TO_REVIEW | TIER.DONE
- * `requested` / `reviewed`: Sets of PR urls from the review-requested / reviewed-by searches.
+ *   tier:      TIER.WAITING (changes requested + updated, dismissed, or author replied) | TIER.TO_REVIEW | TIER.DONE
+ * `requested` / `reviewed` / `team`: Sets of PR urls from the review-requested / reviewed-by / team searches.
+ * team: "org/slug" when team requests are included — a re-request to the team counts as one to you.
  */
-export async function markReviews(token, prs, reviewer, { requested, reviewed }) {
+export async function markReviews(token, prs, reviewer, { requested, reviewed, team: teamSet }, team) {
   const me = reviewer.toLowerCase();
   const isMe = login => login?.toLowerCase() === me;
+  const isMyTeam = slug => !!team && slug?.toLowerCase() === team.toLowerCase();
   for (const pr of prs) {
     pr.myReview = { state: null, updated: false, dismissed: null };
     if (pr.latestOpinionatedReviews) readGqlReview(pr, isMe, pr.myReview);
@@ -65,6 +98,7 @@ export async function markReviews(token, prs, reviewer, { requested, reviewed })
     const r = pr.myReview;
     const isRequested = requested.has(pr.url);
     r.reReview = isRequested && reviewed.has(pr.url);
+    readCommented(pr, isMe, isMyTeam, r, isRequested || !!teamSet?.has(pr.url));
     if (r.dismissed) r.updated = true; // stale reviews are dismissed by new pushes
     r.tier = tierOf(r, isRequested);
     r.done = r.tier === TIER.DONE;

@@ -17,11 +17,16 @@ Only `harvester/*` issues count; the first non-[EPIC] issue is the primary one.
   Listed = the issue is in the PR's Related Issue section (or anywhere in the body if it has none); PRs that only mention it in
   other text go into "+N mentions" (hover for the list). Uses the search quota, not the 60/hour core quota.
 - With a reviewer set, each milestone group is ordered by what that reviewer needs to do:
-  1. Waiting on you: `✗ Changes requested` + `🔄 Updated since your review` (head commit changed), or
-     `⊘ Approval dismissed` + `🔄 Updated since your review` (stale approval dismissed by a push)
+  1. Waiting on you: `✗ Changes requested` + `🔄 Updated since your review` (head commit changed),
+     `⊘ Approval dismissed` + `🔄 Updated since your review` (stale approval dismissed by a push), or
+     `💬 Author replied` (you only commented, and the author wrote something after your latest comment)
   2. To review: new requests and `↻ Re-review`
-  3. Done (dimmed): `✓ Approved`, or `✗ Changes requested` with no new commits
-  Comment-only reviews don't count. Approved PRs stay "done" even after new commits unless the review is requested again.
+  3. Done (dimmed): `✓ Approved`, `✗ Changes requested` with no new commits, or `💬 Commented`
+  Approved PRs stay "done" even after new commits unless the review is requested again.
+  Comment-only (token only): your latest review, thread reply or conversation comment is compared by time with the
+  latest review request to you (or the team) and the author's latest review / comment. Requested again after it →
+  `↻ Re-review`; author wrote after it → `💬 Author replied`; neither → `💬 Commented`. New pushes alone don't
+  count. Not applied to your own PRs. Without a token, comment-only reviews don't count.
 - Team requests: set a team (e.g. `harvester/dev`) in Options, then tick "Include dev team requests" in the popup to
   also list PRs whose review is requested from that team. They get a `👥 dev` tag and sort after personal requests.
   Requires a token with the `read:org` scope (GitHub search silently ignores teams it can't see); without a token

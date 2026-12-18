@@ -14,14 +14,18 @@ const PR_FIELDS = `
     nodes { number title url state repository { nameWithOwner } milestone { title } }
   }
   headRefOid
-  reviews(first: 100) { nodes { state author { login __typename } } }
+  reviews(last: 100) { nodes { state submittedAt author { login __typename } } }
+  comments(last: 20) { nodes { createdAt author { login } } }
   latestOpinionatedReviews(first: 50) { nodes { state submittedAt commit { oid } author { login } } }
   timelineItems(itemTypes: [REVIEW_DISMISSED_EVENT], last: 20) {
     nodes { ... on ReviewDismissedEvent { createdAt previousReviewState review { author { login } } } }
   }
+  reviewRequests: timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 20) {
+    nodes { ... on ReviewRequestedEvent { createdAt requestedReviewer { ... on User { login } ... on Team { combinedSlug } } } }
+  }
 `;
 
-const RAW_REVIEW_FIELDS = ['reviews', 'latestOpinionatedReviews', 'timelineItems', 'headRefOid'];
+const RAW_REVIEW_FIELDS = ['reviews', 'comments', 'latestOpinionatedReviews', 'timelineItems', 'reviewRequests', 'headRefOid'];
 
 export function isBot(pr) {
   return pr.author?.__typename === 'Bot' || /\[bot\]$|^renovate|^dependabot/i.test(pr.author?.login || '');
@@ -105,7 +109,7 @@ export async function listPRs(token, { reviewer, team, cache } = {}) {
   }
   const prs = [...byUrl.values()];
   if (reviewer) {
-    await markReviews(token, prs, reviewer, sets);
+    await markReviews(token, prs, reviewer, sets, team);
     // Only the team was asked (not you personally): sorted after personal requests.
     if (team) for (const pr of prs) pr.viaTeam = sets.team.has(pr.url) && !sets.requested.has(pr.url);
   }
