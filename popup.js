@@ -1,5 +1,6 @@
 import { listPRs, groupPRs, isBot, normMs, compareMs, ORG, rate } from './core.js';
 import { loadCache, saveCache } from './cache.js';
+import { createMenu } from './menu.js';
 
 const $ = id => document.getElementById(id);
 const out = $('out');
@@ -15,21 +16,55 @@ const short = repo => repo.replace(`${ORG}/`, '');
 $('options').onclick = e => { e.preventDefault(); chrome.runtime.openOptionsPage(); };
 $('openTab').onclick = e => { e.preventDefault(); chrome.tabs.create({ url: chrome.runtime.getURL('popup.html#tab') }); };
 
-let { token, target, reviewer, defaultReviewer = '', recentReviewers = [], hideBots = true, last, msCache } =
-  await chrome.storage.local.get(['token', 'target', 'reviewer', 'defaultReviewer', 'recentReviewers', 'hideBots', 'last', 'msCache']);
+let { token, target, reviewer, defaultReviewer = '', recentReviewers = [], hideBots = true, last, msCache, team = '', withTeam = false } =
+  await chrome.storage.local.get(['token', 'target', 'reviewer', 'defaultReviewer', 'recentReviewers', 'hideBots', 'last', 'msCache', 'team', 'withTeam']);
 reviewer ??= defaultReviewer; // first open: start from the saved default
 let openMilestones = msCache?.titles || [];
+let milestoneTitles = [];
 $('reviewer').value = reviewer;
 $('hideBots').checked = hideBots;
+paintTeam();
 fillMilestones();
 if (!msCache || Date.now() - msCache.at > 6 * 3600 * 1000) loadMilestones();
 
 // Milestone and bot filter only regroup local data; reviewer / ↻ fetch again.
-$('target').onchange = async () => { target = $('target').value; await chrome.storage.local.set({ target }); render(); };
+const msMenu = createMenu({
+  anchor: $('target'),
+  getItems: () => {
+    const counts = {};
+    for (const p of visiblePRs()) if (p.upstreamMilestone) counts[normMs(p.upstreamMilestone)] = (counts[normMs(p.upstreamMilestone)] || 0) + 1;
+    return milestoneTitles.map(t => ({
+      value: t,
+      section: /^v?\d/.test(t) ? 'Versions' : 'Other',
+      badge: counts[normMs(t)] ? String(counts[normMs(t)]) : '',
+    }));
+  },
+  isSelected: v => normMs(v) === normMs(target),
+  onPick: async v => { target = v; $('targetLabel').textContent = v; await chrome.storage.local.set({ target }); render(); },
+});
+$('target').onclick = () => (msMenu.isOpen ? msMenu.close() : msMenu.open());
+$('target').onkeydown = e => { if (!msMenu.onKey(e) && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); msMenu.open(); } };
 $('hideBots').onchange = async () => { await chrome.storage.local.set({ hideBots: $('hideBots').checked }); render(); };
 // Fetch only on an explicit action: the Fetch button or Enter in the reviewer box.
-$('reviewer').onkeydown = e => { if (e.key === 'Enter') fetchPRs(); };
-$('reviewer').oninput = () => { chrome.storage.local.set({ reviewer: typedReviewer() }); paintDefault(); render(); };
+let rvFilter = false; // filter suggestions only after typing; on focus show every saved name
+const rvMenu = createMenu({
+  anchor: $('reviewer'),
+  getItems: () => {
+    const q = rvFilter ? typedReviewer().toLowerCase() : '';
+    return [...new Set([defaultReviewer, ...recentReviewers].filter(Boolean))]
+      .filter(n => !q || n.toLowerCase().includes(q))
+      .map(n => ({ value: n, hint: n === defaultReviewer ? '★ default' : '' }));
+  },
+  isSelected: v => v.toLowerCase() === typedReviewer().toLowerCase(),
+  onPick: v => { $('reviewer').value = v; onReviewerInput(); },
+  emptyText: 'No saved reviewers yet',
+});
+$('reviewer').onfocus = () => { rvFilter = false; if (defaultReviewer || recentReviewers.length) rvMenu.open(); };
+$('reviewer').onkeydown = e => { if (!rvMenu.onKey(e) && e.key === 'Enter') { rvMenu.close(); fetchPRs(); } };
+$('reviewer').oninput = () => { rvFilter = true; onReviewerInput(); rvMenu.open(); rvMenu.resetActive(); rvMenu.render(); };
+function onReviewerInput() { chrome.storage.local.set({ reviewer: typedReviewer() }); paintDefault(); render(); }
+
+$('withTeam').onchange = async () => { withTeam = $('withTeam').checked; await chrome.storage.local.set({ withTeam }); render(); };
 $('saveDefault').onclick = async e => {
   e.preventDefault();
   const r = typedReviewer();
@@ -52,10 +87,22 @@ function paintDefault() {
   a.title = isDefault ? 'Click to stop using this reviewer by default' : 'Use this reviewer by default';
 }
 
-function fillReviewers() {
-  const names = [...new Set([defaultReviewer, ...recentReviewers].filter(Boolean))];
-  $('reviewers').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
+function fillReviewers() { if (rvMenu.isOpen) rvMenu.render(); }
+
+// Team toggle: hidden without a team; grayed out without a token (team search needs read:org).
+function paintTeam() {
+  const slug = team.split('/')[1] || team;
+  $('teamWrap').hidden = !team;
+  $('teamWrap').classList.toggle('disabled', !token);
+  $('withTeam').disabled = !token;
+  $('withTeam').checked = !!token && withTeam;
+  $('teamText').textContent = token ? `Include ${slug} team requests` : `${slug} team: needs a token with read:org`;
+  $('teamWrap').title = token
+    ? `Also list PRs whose review is requested from ${team}. Needs a token with the read:org scope.`
+    : 'Team requests need a GitHub token with the read:org scope. Set one in Options.';
 }
+const useTeam = () => (token && withTeam && team) ? team : '';
+const visiblePRs = () => (last?.prs || []).filter(p => !$('hideBots').checked || !isBot(p));
 $('refresh').onclick = () => fetchPRs();
 
 let busy = false;
@@ -76,11 +123,11 @@ async function fetchPRs() {
   fillReviewers();
   busy = true;
   $('refresh').classList.add('spin');
-  out.innerHTML = `<div class="msg">Loading open PRs in ${ORG}${reviewer ? ` for <b>${esc(reviewer)}</b>` : ''}…</div>`;
+  out.innerHTML = `<div class="msg">Loading open PRs in ${ORG}${reviewer ? ` for <b>${esc(reviewer)}</b>` : ''}${useTeam() ? ` + <b>${esc(useTeam())}</b> team` : ''}…</div>`;
   const issueCache = await loadCache();
   try {
-    const prs = await listPRs(token, { reviewer, cache: issueCache });
-    last = { prs, reviewer, at: new Date().toISOString(), rate: { ...rate } };
+    const prs = await listPRs(token, { reviewer, team: useTeam(), cache: issueCache });
+    last = { prs, reviewer, team: useTeam(), at: new Date().toISOString(), rate: { ...rate } };
     await chrome.storage.local.set({ last });
     fillMilestones();
     busy = false;
@@ -119,9 +166,8 @@ function fillMilestones() {
     const rev = [...titles].reverse();
     target = rev.find(t => /^v?\d+\.\d+\.0$/.test(t)) || rev.find(t => /^v?\d/.test(t)) || titles[0] || '';
   }
-  $('target').innerHTML = titles.length
-    ? titles.map(t => `<option ${normMs(t) === normMs(target) ? 'selected' : ''}>${esc(t)}</option>`).join('')
-    : '<option value="">Loading…</option>';
+  milestoneTitles = titles;
+  $('targetLabel').textContent = target || 'Loading…';
 }
 
 function row(pr) {
@@ -146,6 +192,7 @@ function row(pr) {
   } else if (rv?.state === 'APPROVED') {
     reviewChip = `<span class="chip ok" title="You approved this PR">✓ Approved</span>`;
   }
+  if (pr.viaTeam) reviewChip += `<span class="chip team" title="Review requested from the ${esc(last?.team || 'team')} team, not you personally">👥 ${esc((last?.team || 'team').split('/').pop())}</span>`;
   if (rv?.reReview && rv.tier !== 0) reviewChip += `<span class="chip info" title="You reviewed this before and your review is requested again">↻ Re-review</span>`;
   if (pr.issues?.length > 1) extra.push(`also #${pr.issues.filter(i => i.url !== up.url).map(i => i.number).join(', #')}`);
   if (pr.milestone?.title) extra.push(`PR ms ${esc(pr.milestone.title)}`);
@@ -170,7 +217,7 @@ function group(g, { cls = '', open = false, icon = '' } = {}) {
 }
 
 function body() {
-  const shown = $('hideBots').checked ? last.prs.filter(p => !isBot(p)) : last.prs;
+  const shown = visiblePRs();
   const g = groupPRs(shown, target);
   const hidden = last.prs.length - shown.length;
   const r = last.rate;
@@ -192,8 +239,9 @@ function render() {
     out.innerHTML = `<div class="msg">Pick a milestone, optionally a reviewer, then press <b>Fetch</b>.</div>`;
     return;
   }
-  const stale = typed !== last.reviewer
-    ? `<div class="hint">Showing ${last.reviewer ? `PRs for <b>${esc(last.reviewer)}</b>` : 'all PRs'}. Press <b>Fetch</b> to load ${typed ? `<b>${esc(typed)}</b>` : 'all PRs'}.</div>`
+  const who = (r, t) => [r ? `<b>${esc(r)}</b>` : (t ? '' : 'all PRs'), t && `<b>${esc(t)}</b> team`].filter(Boolean).join(' + ');
+  const stale = typed !== last.reviewer || useTeam() !== (last.team || '')
+    ? `<div class="hint">Showing ${who(last.reviewer, last.team)}. Press <b>Fetch</b> to load ${who(typed, useTeam())}.</div>`
     : '';
   out.innerHTML = stale + body();
 }

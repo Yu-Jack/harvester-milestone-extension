@@ -276,21 +276,43 @@ async function searchPRsRest(token, query, limit = 300) {
   return out;
 }
 
-export async function listPRs(token, { reviewer, cache } = {}) {
+// team: "org/slug" (e.g. "harvester/dev") — also include PRs whose review is requested from that team.
+// Needs a token that can see the team (read:org); without one GitHub silently ignores the qualifier.
+export async function listPRs(token, { reviewer, team, cache } = {}) {
   const base = `org:${ORG} is:pr is:open draft:false archived:false`;
-  const queries = reviewer
-    ? [`${base} user-review-requested:${reviewer}`, `${base} reviewed-by:${reviewer} -author:${reviewer}`]
-    : [base];
+  const queries = {};
+  if (reviewer) {
+    queries.requested = `${base} user-review-requested:${reviewer}`;
+    queries.reviewed = `${base} reviewed-by:${reviewer} -author:${reviewer}`;
+  }
+  if (team) {
+    if (!token) throw new Error('Team requests need a GitHub token with the read:org scope (set it in Options).');
+    queries.team = `${base} team-review-requested:${team}`;
+    // Search silently ignores teams it can't see, so check the team itself first.
+    const [org, slug] = team.split('/');
+    let seen = null;
+    try {
+      const d = await gql(token, `query($org: String!, $slug: String!) { organization(login: $org) { team(slug: $slug) { slug } } }`, { org, slug });
+      seen = d?.organization?.team;
+    } catch { /* missing scope → treated as not visible */ }
+    if (!seen) throw new Error(`Can't see the team "${team}". Check the name, and use a token with the read:org scope.`);
+  }
+  if (!reviewer && !team) queries.all = base;
+
   const byUrl = new Map();
   const search = token ? searchPRs : searchPRsRest;
-  const sets = [];
-  for (const q of queries) {
+  const sets = {};
+  for (const [k, q] of Object.entries(queries)) {
     const found = await search(token, q);
-    sets.push(new Set(found.map(p => p.url)));
+    sets[k] = new Set(found.map(p => p.url));
     for (const pr of found) byUrl.set(pr.url, pr);
   }
   const prs = [...byUrl.values()];
-  if (reviewer) await markReviews(token, prs, reviewer, sets[0], sets[1]);
+  if (reviewer) {
+    await markReviews(token, prs, reviewer, sets.requested, sets.reviewed);
+    // Only the team was asked (not you personally): sorted after personal requests.
+    if (team) for (const pr of prs) pr.viaTeam = sets.team.has(pr.url) && !sets.requested.has(pr.url);
+  }
   for (const pr of prs) { delete pr.latestOpinionatedReviews; delete pr.timelineItems; delete pr.headRefOid; }
   return annotate(token, prs, cache);
 }
@@ -384,7 +406,8 @@ export function groupPRs(prs, targetMs) {
   }
   // PRs already reviewed (and not re-requested) go last; otherwise most recently updated first.
   const tier = p => p.myReview?.tier ?? 1;
-  const byUpdated = (a, b) => (tier(a) - tier(b)) || b.updatedAt.localeCompare(a.updatedAt);
+  // tier (waiting on you → to review → done), then personal requests before team-only ones, then newest.
+  const byUpdated = (a, b) => (tier(a) - tier(b)) || (!!a.viaTeam - !!b.viaTeam) || b.updatedAt.localeCompare(a.updatedAt);
   for (const g of groups.values()) g.prs.sort(byUpdated);
   none.sort(byUpdated);
   const target = groups.get(t) || { title: targetTitle, prs: [] };

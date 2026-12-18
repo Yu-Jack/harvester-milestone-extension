@@ -4,23 +4,24 @@
 <body>
   <header>
     <div class="bar">
-      <label class="field ms">
+      <div class="field ms">
         <span>Milestone</span>
-        <select id="target"></select>
-      </label>
+        <button type="button" id="target" class="combo" aria-haspopup="listbox" aria-expanded="false"><span id="targetLabel">Loading…</span><i class="caret"></i></button>
+      </div>
       <div class="field rv">
         <span>Reviewer <a href="#" id="saveDefault" title="Use this reviewer by default"></a></span>
-        <input id="reviewer" list="reviewers" placeholder="anyone" spellcheck="false" autocomplete="off">
-        <datalist id="reviewers"></datalist>
+        <input id="reviewer" class="combo-input" placeholder="anyone" spellcheck="false" autocomplete="off" aria-haspopup="listbox" aria-expanded="false">
       </div>
       <button id="refresh" title="Fetch PRs (Enter in the reviewer box also works)"><span>↻</span> Fetch</button>
     </div>
     <div class="tools">
       <label class="chk"><input type="checkbox" id="hideBots" checked> Hide bot PRs</label>
-      <span id="meta"></span>
+      <label class="chk" id="teamWrap" hidden><input type="checkbox" id="withTeam"> <span id="teamText"></span></label>
+      <span class="spacer"></span>
       <a href="#" id="openTab" title="Open in a tab">Open in tab</a>
       <a href="#" id="options">Options</a>
     </div>
+    <div id="meta"></div>
   </header>
   <main id="out"></main>
   <script type="module" src="popup.js"></script>

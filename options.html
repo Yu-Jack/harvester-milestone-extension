@@ -13,6 +13,13 @@
   <label for="defaultReviewer">Default reviewer (optional)</label>
   <input id="defaultReviewer" placeholder="your GitHub username" spellcheck="false" autocomplete="off">
   <div class="hint">Filled into the popup's Reviewer box. You can also set it from the popup with “☆ save as default”.</div>
+  <label for="team">Team (optional)</label>
+  <input id="team" placeholder="harvester/dev" spellcheck="false" autocomplete="off">
+  <div class="hint">
+    Lets the popup also list PRs whose review is requested from this team (org/team-slug).
+    <b>Requires a token with the <code>read:org</code> scope</b> (classic token): GitHub hides org teams otherwise,
+    so without such a token the option stays disabled in the popup.
+  </div>
   <label for="token">GitHub token (optional)</label>
   <input id="token" type="password" placeholder="github_pat_… or ghp_…" autocomplete="off">
   <div class="hint">

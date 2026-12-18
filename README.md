@@ -22,3 +22,7 @@ Only `harvester/*` issues count; the first non-[EPIC] issue is the primary one.
   2. To review: new requests and `↻ Re-review`
   3. Done (dimmed): `✓ Approved`, or `✗ Changes requested` with no new commits
   Comment-only reviews don't count. Approved PRs stay "done" even after new commits unless the review is requested again.
+- Team requests: set a team (e.g. `harvester/dev`) in Options, then tick "Include dev team requests" in the popup to
+  also list PRs whose review is requested from that team. They get a `👥 dev` tag and sort after personal requests.
+  Requires a token with the `read:org` scope (GitHub search silently ignores teams it can't see); without a token
+  the option is grayed out.
