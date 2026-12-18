@@ -26,13 +26,13 @@ if (!msCache || Date.now() - msCache.at > 6 * 3600 * 1000) loadMilestones();
 // Milestone and bot filter only regroup local data; reviewer / ↻ fetch again.
 $('target').onchange = async () => { target = $('target').value; await chrome.storage.local.set({ target }); render(); };
 $('hideBots').onchange = async () => { await chrome.storage.local.set({ hideBots: $('hideBots').checked }); render(); };
+// Fetch only on an explicit action: the Fetch button or Enter in the reviewer box.
 $('reviewer').onkeydown = e => { if (e.key === 'Enter') fetchPRs(); };
-$('reviewer').onchange = () => fetchPRs();
+$('reviewer').oninput = () => render();
 $('refresh').onclick = () => fetchPRs();
 
 let busy = false;
-if (last && last.reviewer === reviewer) render();
-else fetchPRs();
+render(); // shows the last result (no request) or the empty state
 
 window.addEventListener('unhandledrejection', e => showError(e.reason));
 window.addEventListener('error', e => showError(e.error || e.message));
@@ -54,6 +54,7 @@ async function fetchPRs() {
     last = { prs, reviewer, at: new Date().toISOString(), rate: { ...rate } };
     await chrome.storage.local.set({ last });
     fillMilestones();
+    busy = false;
     render();
   } catch (err) {
     out.innerHTML = `<div class="msg err">${esc(err.message)}</div>` +
@@ -136,6 +137,15 @@ function body() {
 }
 
 function render() {
-  if (!last) return;
-  out.innerHTML = body();
+  if (busy) return;
+  const typed = $('reviewer').value.trim().replace(/^@/, '');
+  if (!last) {
+    $('meta').textContent = '';
+    out.innerHTML = `<div class="msg">Pick a milestone, optionally a reviewer, then press <b>Fetch</b>.</div>`;
+    return;
+  }
+  const stale = typed !== last.reviewer
+    ? `<div class="hint">Showing ${last.reviewer ? `PRs for <b>${esc(last.reviewer)}</b>` : 'all PRs'}. Press <b>Fetch</b> to load ${typed ? `<b>${esc(typed)}</b>` : 'all PRs'}.</div>`
+    : '';
+  out.innerHTML = stale + body();
 }
