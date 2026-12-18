@@ -8,10 +8,11 @@
         <span>Milestone</span>
         <select id="target"></select>
       </label>
-      <label class="field rv">
-        <span>Reviewer</span>
-        <input id="reviewer" placeholder="anyone" spellcheck="false">
-      </label>
+      <div class="field rv">
+        <span>Reviewer <a href="#" id="saveDefault" title="Use this reviewer by default"></a></span>
+        <input id="reviewer" list="reviewers" placeholder="anyone" spellcheck="false" autocomplete="off">
+        <datalist id="reviewers"></datalist>
+      </div>
       <button id="refresh" title="Fetch PRs (Enter in the reviewer box also works)"><span>↻</span> Fetch</button>
     </div>
     <div class="tools">

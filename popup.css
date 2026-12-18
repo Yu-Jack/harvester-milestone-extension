@@ -57,3 +57,6 @@ a.pr:hover { color: var(--blue); }
 .chip.warn { background: var(--yellow-bg); color: var(--yellow); border-color: #eac54f; }
 a.chip:hover { filter: brightness(.96); }
 .hint { margin: 2px 0 4px; padding: 6px 10px; border-radius: 6px; background: #ddf4ff; border: 1px solid #b6e3ff; color: #0550ae; font-size: 12px; }
+#saveDefault { font-weight: 500; color: var(--muted); text-decoration: none; margin-left: 4px; }
+#saveDefault:hover { color: var(--blue); }
+#saveDefault.on { color: #9a6700; }

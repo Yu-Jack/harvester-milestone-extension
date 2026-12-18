@@ -15,8 +15,9 @@ const short = repo => repo.replace(`${ORG}/`, '');
 $('options').onclick = e => { e.preventDefault(); chrome.runtime.openOptionsPage(); };
 $('openTab').onclick = e => { e.preventDefault(); chrome.tabs.create({ url: chrome.runtime.getURL('popup.html#tab') }); };
 
-let { token, target, reviewer = '', hideBots = true, last, msCache } =
-  await chrome.storage.local.get(['token', 'target', 'reviewer', 'hideBots', 'last', 'msCache']);
+let { token, target, reviewer, defaultReviewer = '', recentReviewers = [], hideBots = true, last, msCache } =
+  await chrome.storage.local.get(['token', 'target', 'reviewer', 'defaultReviewer', 'recentReviewers', 'hideBots', 'last', 'msCache']);
+reviewer ??= defaultReviewer; // first open: start from the saved default
 let openMilestones = msCache?.titles || [];
 $('reviewer').value = reviewer;
 $('hideBots').checked = hideBots;
@@ -28,7 +29,33 @@ $('target').onchange = async () => { target = $('target').value; await chrome.st
 $('hideBots').onchange = async () => { await chrome.storage.local.set({ hideBots: $('hideBots').checked }); render(); };
 // Fetch only on an explicit action: the Fetch button or Enter in the reviewer box.
 $('reviewer').onkeydown = e => { if (e.key === 'Enter') fetchPRs(); };
-$('reviewer').oninput = () => render();
+$('reviewer').oninput = () => { chrome.storage.local.set({ reviewer: typedReviewer() }); paintDefault(); render(); };
+$('saveDefault').onclick = async e => {
+  e.preventDefault();
+  const r = typedReviewer();
+  defaultReviewer = r === defaultReviewer ? '' : r; // click again to clear
+  await chrome.storage.local.set({ defaultReviewer });
+  paintDefault();
+};
+paintDefault();
+fillReviewers();
+
+function typedReviewer() { return $('reviewer').value.trim().replace(/^@/, ''); }
+
+function paintDefault() {
+  const r = typedReviewer();
+  const a = $('saveDefault');
+  a.hidden = !r && !defaultReviewer;
+  const isDefault = r && r.toLowerCase() === defaultReviewer.toLowerCase();
+  a.classList.toggle('on', !!isDefault);
+  a.textContent = isDefault ? '★ default' : r ? '☆ save as default' : `(default: ${defaultReviewer})`;
+  a.title = isDefault ? 'Click to stop using this reviewer by default' : 'Use this reviewer by default';
+}
+
+function fillReviewers() {
+  const names = [...new Set([defaultReviewer, ...recentReviewers].filter(Boolean))];
+  $('reviewers').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
+}
 $('refresh').onclick = () => fetchPRs();
 
 let busy = false;
@@ -42,9 +69,11 @@ function showError(err) {
 
 async function fetchPRs() {
   if (busy) return;
-  reviewer = $('reviewer').value.trim().replace(/^@/, '');
+  reviewer = typedReviewer();
   $('reviewer').value = reviewer;
-  await chrome.storage.local.set({ reviewer });
+  if (reviewer) recentReviewers = [reviewer, ...recentReviewers.filter(n => n.toLowerCase() !== reviewer.toLowerCase())].slice(0, 8);
+  await chrome.storage.local.set({ reviewer, recentReviewers });
+  fillReviewers();
   busy = true;
   $('refresh').classList.add('spin');
   out.innerHTML = `<div class="msg">Loading open PRs in ${ORG}${reviewer ? ` for <b>${esc(reviewer)}</b>` : ''}…</div>`;
@@ -138,7 +167,7 @@ function body() {
 
 function render() {
   if (busy) return;
-  const typed = $('reviewer').value.trim().replace(/^@/, '');
+  const typed = typedReviewer();
   if (!last) {
     $('meta').textContent = '';
     out.innerHTML = `<div class="msg">Pick a milestone, optionally a reviewer, then press <b>Fetch</b>.</div>`;

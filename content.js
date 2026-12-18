@@ -32,11 +32,10 @@
     if (result.error) return errorHTML('⬇ PRs');
     const { fixes, mentions } = result.pr;
     const chip = p => `<a class="hum-badge pr-${STATE[p.state][0]}" href="${esc(p.url)}" title="${esc(`${p.title}\n@${p.author?.login} · ${STATE[p.state][1]}`)}">${esc(shortRepo(p.repository.nameWithOwner))}#${p.number}</a>`;
-    const MAX = 6;
-    const parts = [`<span class="hum-label-out">⬇ PRs</span>`];
+    const legend = 'PRs that list this issue as their upstream\ngreen = open · gray = draft · purple = merged · red = closed';
+    const parts = [`<span class="hum-label-out" title="${esc(legend)}">⬇ PRs (${fixes.length})</span>`];
     if (!fixes.length) parts.push(`<span class="hum-badge warn">none yet</span>`);
-    parts.push(...fixes.slice(0, MAX).map(chip));
-    if (fixes.length > MAX) parts.push(`<span class="hum-more" title="${esc(fixes.slice(MAX).map(p => '#' + p.number).join(', '))}">+${fixes.length - MAX}</span>`);
+    parts.push(...fixes.map(chip));
     if (mentions.length) parts.push(`<span class="hum-more" title="${esc('Only mentioned, not their upstream issue:\n' + mentions.map(p => `${shortRepo(p.repository.nameWithOwner)}#${p.number} ${STATE[p.state][1]} – ${p.title}`).join('\n'))}">+${mentions.length} mention${mentions.length > 1 ? 's' : ''}</span>`);
     return parts.join('');
   }

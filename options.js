@@ -1,8 +1,11 @@
-const input = document.getElementById('token');
-chrome.storage.local.get('token').then(({ token }) => { if (token) input.value = token; });
-document.getElementById('save').onclick = async () => {
-  await chrome.storage.local.set({ token: input.value.trim() });
-  const s = document.getElementById('status');
-  s.textContent = 'Saved';
-  setTimeout(() => (s.textContent = ''), 1500);
+const $ = id => document.getElementById(id);
+chrome.storage.local.get(['token', 'defaultReviewer']).then(({ token, defaultReviewer }) => {
+  if (token) $('token').value = token;
+  if (defaultReviewer) $('defaultReviewer').value = defaultReviewer;
+});
+$('save').onclick = async () => {
+  const defaultReviewer = $('defaultReviewer').value.trim().replace(/^@/, '');
+  await chrome.storage.local.set({ token: $('token').value.trim(), defaultReviewer, ...(defaultReviewer && { reviewer: defaultReviewer }) });
+  $('status').textContent = 'Saved';
+  setTimeout(() => ($('status').textContent = ''), 1500);
 };
