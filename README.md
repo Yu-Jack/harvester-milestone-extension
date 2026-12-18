@@ -26,8 +26,10 @@ Only `harvester/*` issues count; the first non-[EPIC] issue is the primary one.
   also list PRs whose review is requested from that team. They get a `👥 dev` tag and sort after personal requests.
   Requires a token with the `read:org` scope (GitHub search silently ignores teams it can't see); without a token
   the option is grayed out.
-- `👀 N reviewers` (popup rows): how many people submitted any review (approve, request changes,
-  comment, inline comments), excluding bots and the PR author; hover for names and their latest state.
+- Reviewers chip (popup rows), e.g. `✓ 1 · ✗ 1 · 2 stale · 💬 1`: people who submitted any review (approve,
+  request changes, comment, inline comments), excluding bots and the PR author, counted by their latest state.
+  `stale` = an approve / request changes that was dismissed (usually by a new push); zero counts are left out.
+  Hover for names, e.g. `✓ alice (stale)` for a dismissed approval.
   Hidden when nobody reviewed yet, and without a token (needs GraphQL review data). Within each tier, PRs others
   already reviewed sort after the unreviewed ones: personal → personal reviewed → team → team reviewed.
 

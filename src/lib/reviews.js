@@ -72,9 +72,10 @@ export async function markReviews(token, prs, reviewer, { requested, reviewed })
 }
 
 /**
- * pr.reviewers = [{ login, state }]: people who submitted any review (approve / request changes / comment /
+ * pr.reviewers = [{ login, state, was? }]: people who submitted any review (approve / request changes / comment /
  * inline comments), excluding bots and the PR author (their thread replies count as reviews too).
  * state = latest approve / request-changes / dismissed, else COMMENTED. GraphQL only (REST has no review data).
+ * was   = for DISMISSED: what the dismissed review was ('APPROVED' | 'CHANGES_REQUESTED'), from the timeline.
  */
 export function summarizeReviewers(pr) {
   if (!pr.reviews) return;
@@ -87,5 +88,12 @@ export function summarizeReviewers(pr) {
     // A later comment doesn't hide an earlier approve / request changes.
     byUser.set(login, r.state === 'COMMENTED' && prev && prev !== 'COMMENTED' ? prev : r.state);
   }
-  pr.reviewers = [...byUser].map(([login, state]) => ({ login, state }));
+  // Latest dismissal per reviewer → what was dismissed.
+  const was = new Map();
+  for (const e of pr.timelineItems?.nodes || []) {
+    const login = e.review?.author?.login;
+    if (login && e.previousReviewState) was.set(login, e.previousReviewState);
+  }
+  pr.reviewers = [...byUser].map(([login, state]) =>
+    state === 'DISMISSED' && was.has(login) ? { login, state, was: was.get(login) } : { login, state });
 }

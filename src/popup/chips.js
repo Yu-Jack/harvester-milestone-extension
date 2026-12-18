@@ -29,12 +29,30 @@ export function myReviewChips(rv) {
 }
 
 const REVIEW_ICON = { APPROVED: '✓', CHANGES_REQUESTED: '✗', COMMENTED: '💬', DISMISSED: '⊘' };
+const REVIEW_ORDER = ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED', 'COMMENTED'];
 
-/** "👀 N reviewers" — hidden when nobody reviewed yet, or without a token (no review data). */
+/** Tooltip line: "✓ alice", or "✓ bob (stale)" for a dismissed approval. */
+function reviewerLine(r) {
+  if (r.state !== 'DISMISSED') return `${REVIEW_ICON[r.state] || '•'} ${r.login}`;
+  return r.was ? `${REVIEW_ICON[r.was]} ${r.login} (stale)` : `⊘ ${r.login} (dismissed)`;
+}
+
+/**
+ * Reviewers by state: "✓ 1 · ✗ 1 · 2 stale · 💬 1" (zero counts left out), names in the tooltip.
+ * Stale = an approve / request changes that was dismissed (usually by a new push).
+ * Hidden when nobody reviewed yet, or without a token (no review data).
+ */
 export function reviewersChip(reviewers) {
   if (!reviewers?.length) return '';
-  const tip = reviewers.map(r => `${REVIEW_ICON[r.state] || '•'} ${r.login}`).join('\n');
-  return chip('other', `👀 ${reviewers.length} reviewer${reviewers.length > 1 ? 's' : ''}`, tip);
+  const count = s => reviewers.filter(r => r.state === s).length;
+  const parts = [
+    [count('APPROVED'), n => `<span class="rv-ok">✓ ${n}</span>`],
+    [count('CHANGES_REQUESTED'), n => `<span class="rv-bad">✗ ${n}</span>`],
+    [count('DISMISSED'), n => `<span class="rv-stale">${n} stale</span>`],
+    [count('COMMENTED'), n => `💬 ${n}`],
+  ].filter(([n]) => n).map(([n, f]) => f(n));
+  const sorted = [...reviewers].sort((a, b) => REVIEW_ORDER.indexOf(a.state) - REVIEW_ORDER.indexOf(b.state));
+  return chip('other', parts.join(' · '), sorted.map(reviewerLine).join('\n'));
 }
 
 /** "👥 dev" when only the team (not you) was asked. */
