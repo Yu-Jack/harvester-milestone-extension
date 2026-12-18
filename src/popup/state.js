@@ -14,6 +14,7 @@ export const state = {
 };
 state.reviewer ??= state.defaultReviewer; // first open: start from the saved default
 state.openMilestones = state.msCache?.titles || [];
+document.documentElement.style.setProperty('--fs', state.popupScale);
 
 /** Reviewer as typed in the box ("@name" → "name"). */
 export const typedReviewer = () => $('reviewer').value.trim().replace(/^@/, '');

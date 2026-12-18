@@ -1,5 +1,5 @@
 .hum-badge { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 10px; border-radius: 2em;
-  font-size: 12px; font-weight: 500; line-height: 20px; vertical-align: middle; text-decoration: none !important; white-space: nowrap; border: 1px solid transparent; }
+  font-size: calc(12px * var(--hum-fs, 1)); font-weight: 500; line-height: 20px; vertical-align: middle; text-decoration: none !important; white-space: nowrap; border: 1px solid transparent; }
 .hum-badge.ok { background: #dafbe1; color: #1a7f37; border-color: #aceebb; }
 .hum-badge.other { background: #eff2f5; color: #1f2328; border-color: #d0d7de; }
 .hum-badge.warn { background: #fff8c5; color: #9a6700; border-color: #eac54f; }
@@ -10,17 +10,17 @@
 /* issue page: PR chips */
 .hum-host { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 8px; vertical-align: middle; }
 .hum-host .hum-badge { margin-left: 0; }
-.hum-label-out { font-size: 12px; font-weight: 600; color: #59636e; }
+.hum-label-out { font-size: calc(12px * var(--hum-fs, 1)); font-weight: 600; color: #59636e; }
 .hum-badge.pr-open { background: #dafbe1; color: #1a7f37; border-color: #aceebb; }
 .hum-badge.pr-draft { background: #eff2f5; color: #59636e; border-color: #d0d7de; }
 .hum-badge.pr-merged { background: #fbefff; color: #8250df; border-color: #e0c6ff; }
 .hum-badge.pr-closed { background: #ffebe9; color: #cf222e; border-color: #ffcecb; text-decoration: line-through !important; }
-.hum-more { font-size: 12px; color: #59636e; cursor: help; border-bottom: 1px dotted #8c959f; }
+.hum-more { font-size: calc(12px * var(--hum-fs, 1)); color: #59636e; cursor: help; border-bottom: 1px dotted #8c959f; }
 .hum-host.hum-issue-line { display: flex; margin: 0 0 12px; }
 .hum-host:not(.hum-issue-line) { flex-wrap: nowrap; flex-shrink: 0; white-space: nowrap; }
 
 .hum-tooltip { position: absolute; z-index: 2147483647; max-width: 360px; padding: 6px 9px; border-radius: 6px;
-  background: #1f2328; color: #fff; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #1f2328; color: #fff; font: calc(13px * var(--hum-fs, 1))/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   white-space: pre-line; pointer-events: none; box-shadow: 0 4px 12px rgba(31, 35, 40, .25); }
 .hum-tooltip[hidden] { display: none; }
 .hum-host [data-tip], .hum-host [title] { cursor: help; }

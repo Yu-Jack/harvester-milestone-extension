@@ -37,6 +37,8 @@ Only `harvester/*` issues count; the first non-[EPIC] issue is the primary one.
   Hover for names, e.g. `✓ alice (stale)` for a dismissed approval.
   Hidden when nobody reviewed yet, and without a token (needs GraphQL review data). Within each tier, PRs others
   already reviewed sort after the unreviewed ones: personal → personal reviewed → team → team reviewed.
+- Text size (Options): two sliders, 80–150%, for the popup (fonts and width; next time it opens) and for the badges
+  on GitHub pages (applied to open tabs right away). Every font size is `calc(Npx * var(--fs))`, so ratios stay.
 
 ## Code layout
 

@@ -14,6 +14,8 @@ export const DEFAULTS = {
   hideBots: true,
   last: null,             // last fetch: { prs, reviewer, team, at, rate }
   msCache: null,          // open milestones: { at, titles }
+  popupScale: 1,          // text size in the popup (1 = 100%)
+  pageScale: 1,           // text size of the badges on GitHub pages
 };
 
 export async function getSettings(keys = Object.keys(DEFAULTS)) {

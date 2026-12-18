@@ -54,8 +54,13 @@
   document.addEventListener('turbo:load', check);
   window.addEventListener('popstate', check);
 
+  // Text size from Options (CSS variable used by content.css), applied live.
+  const setScale = v => document.documentElement.style.setProperty('--hum-fs', v ?? 1);
+  chrome.storage.local.get('pageScale', ({ pageScale }) => setScale(pageScale));
+
   // Re-color the PR badge when the target milestone changes in the popup.
   chrome.storage.onChanged.addListener(ch => {
+    if (ch.pageScale) setScale(ch.pageScale.newValue);
     if (ch.target && result?.pr && page?.kind === 'pr') { result = { ...result, target: ch.target.newValue }; paint(); }
   });
   check();

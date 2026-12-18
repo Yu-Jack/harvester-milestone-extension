@@ -7,6 +7,10 @@
   button { margin-top: 16px; padding: 6px 14px; border-radius: 6px; border: 1px solid #1f883d; background: #1f883d; color: #fff; font-weight: 600; cursor: pointer; }
   .hint { color: #59636e; font-size: 12px; margin-top: 4px; }
   #status { margin-left: 10px; color: #1a7f37; }
+  .scale { display: flex; align-items: center; gap: 10px; }
+  .scale input { flex: 1; padding: 0; }
+  .scale output { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+  .scale button { margin: 0; padding: 2px 8px; background: #f6f8fa; color: #1f2328; border-color: #d0d7de; font-weight: 400; }
 </style></head>
 <body>
   <h2>Harvester Upstream Milestone</h2>
@@ -28,6 +32,12 @@
     Add one only if you hit that limit: GitHub → Settings → Developer settings → Fine-grained tokens → Repository access <b>Public repositories</b>, add <b>no permissions</b>. Leave empty to go back to no token.
     You can also paste the output of <code>gh auth token</code>. It is stored only in this browser (chrome.storage.local).
   </div>
+  <label for="popupScale">Popup text size</label>
+  <div class="scale"><input id="popupScale" type="range" min="80" max="150" step="5"><output></output><button type="button" data-reset>Reset</button></div>
+  <div class="hint">Scales every font size in the popup (and its width). Applies the next time you open the popup.</div>
+  <label for="pageScale">GitHub page badge text size</label>
+  <div class="scale"><input id="pageScale" type="range" min="80" max="150" step="5"><output></output><button type="button" data-reset>Reset</button></div>
+  <div class="hint">The upstream milestone badge on PR pages and the PR list on issue pages. Applies right away to open GitHub tabs.</div>
   <button id="save">Save</button><span id="status"></span>
   <script type="module" src="options.js"></script>
 </body></html>

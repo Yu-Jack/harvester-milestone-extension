@@ -1,4 +1,4 @@
-// Options page: default reviewer, team, token.
+// Options page: default reviewer, team, token, text sizes.
 
 import { getSettings, saveSettings } from '../shared/storage.js';
 
@@ -15,10 +15,23 @@ function flash(text) {
   setTimeout(() => ($('status').textContent = ''), 1500);
 }
 
-const { token, defaultReviewer, team } = await getSettings(['token', 'defaultReviewer', 'team']);
+const { token, defaultReviewer, team, popupScale, pageScale } =
+  await getSettings(['token', 'defaultReviewer', 'team', 'popupScale', 'pageScale']);
 $('token').value = token;
 $('defaultReviewer').value = defaultReviewer;
 $('team').value = team;
+
+// Text size sliders (percent in the UI, factor in storage). Saved right away, like the popup's own toggles.
+for (const [id, value] of [['popupScale', popupScale], ['pageScale', pageScale]]) {
+  const input = $(id);
+  const out = input.nextElementSibling;
+  const show = () => (out.textContent = `${input.value}%`);
+  input.value = Math.round(value * 100);
+  show();
+  input.oninput = show;
+  input.onchange = () => saveSettings({ [id]: input.value / 100 });
+  input.parentElement.querySelector('[data-reset]').onclick = () => { input.value = 100; show(); input.onchange(); };
+}
 
 $('save').onclick = async () => {
   const reviewer = $('defaultReviewer').value.trim().replace(/^@/, '');
