@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Upstream Milestone</title>
+<link rel="stylesheet" href="popup.css"></head>
+<body>
+  <header>
+    <div class="bar">
+      <label class="field ms">
+        <span>Milestone</span>
+        <select id="target"></select>
+      </label>
+      <label class="field rv">
+        <span>Reviewer</span>
+        <input id="reviewer" placeholder="anyone" spellcheck="false">
+      </label>
+      <button id="refresh" title="Fetch PRs again"><span>↻</span></button>
+    </div>
+    <div class="tools">
+      <label class="chk"><input type="checkbox" id="hideBots" checked> Hide bot PRs</label>
+      <span id="meta"></span>
+      <a href="#" id="openTab" title="Open in a tab">Open in tab</a>
+      <a href="#" id="options">Options</a>
+    </div>
+  </header>
+  <main id="out"></main>
+  <script type="module" src="popup.js"></script>
+</body></html>

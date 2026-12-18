@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Upstream Milestone – Options</title>
+<style>
+  body { font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; max-width: 560px; margin: 40px auto; color: #1f2328; }
+  label { display: block; font-weight: 600; margin: 16px 0 6px; }
+  input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #d0d7de; border-radius: 6px; font: inherit; }
+  button { margin-top: 16px; padding: 6px 14px; border-radius: 6px; border: 1px solid #1f883d; background: #1f883d; color: #fff; font-weight: 600; cursor: pointer; }
+  .hint { color: #59636e; font-size: 12px; margin-top: 4px; }
+  #status { margin-left: 10px; color: #1a7f37; }
+</style></head>
+<body>
+  <h2>Harvester Upstream Milestone</h2>
+  <label for="token">GitHub token (optional)</label>
+  <input id="token" type="password" placeholder="github_pat_… or ghp_…" autocomplete="off">
+  <div class="hint">
+    Not needed: harvester repos are public, so the extension works without a token at GitHub's
+    unauthenticated limit of 60 requests/hour (issue lookups are cached for 30 minutes).
+    Add one only if you hit that limit: GitHub → Settings → Developer settings → Fine-grained tokens → Repository access <b>Public repositories</b>, add <b>no permissions</b>. Leave empty to go back to no token.
+    You can also paste the output of <code>gh auth token</code>. It is stored only in this browser (chrome.storage.local).
+  </div>
+  <button id="save">Save</button><span id="status"></span>
+  <script src="options.js"></script>
+</body></html>

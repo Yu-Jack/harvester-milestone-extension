@@ -1,0 +1,18 @@
+# Harvester Upstream Milestone (Chrome extension)
+
+Install: chrome://extensions → Developer mode → Load unpacked → pick this folder.
+No token needed (public repos, unauthenticated REST API: 60 requests/hour, issue lookups cached 30 min).
+If you hit the limit, add a token on the Options page — a fine-grained PAT with Public repositories (read-only) is enough.
+
+- Popup: enter milestone (e.g. v1.10.0) + optional reviewer → PRs grouped by the milestone of their upstream issue.
+  Order: target, other milestones (newest version first, then Planning etc.), "No milestone yet" last.
+  Draft PRs are excluded. With a reviewer: `user-review-requested:<name>` + `reviewed-by:<name>`.
+- PR page: badge at the end of the "X wants to merge … into …" line, e.g. `⬆ Upstream #12118 · v1.11.0`
+  (green = matches the target milestone, gray = another milestone, yellow = no milestone / no issue).
+
+Upstream issue lookup: linked issues (closingIssuesReferences) → refs in the "Related Issue" section → any ref in the body.
+Only `harvester/*` issues count; the first non-[EPIC] issue is the primary one.
+- Issue page: a line above the issue body lists PRs whose body references this issue (search `org:harvester is:pr <N> in:body`),
+  e.g. `⬇ PRs #12543 #12539 +1 mention` (green open, gray draft, purple merged, red closed).
+  Listed = the issue is in the PR's Related Issue section (or anywhere in the body if it has none); PRs that only mention it in
+  other text go into "+N mentions" (hover for the list). Uses the search quota, not the 60/hour core quota.
