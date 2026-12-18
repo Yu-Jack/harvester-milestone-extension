@@ -66,3 +66,4 @@ li.done { opacity: .6; }
 li.done:hover { opacity: 1; }
 summary .done-count { margin-left: auto; font-weight: 400; font-size: 11.5px; color: var(--muted); }
 summary .done-count + .count { margin-left: 0; }
+.done-count .waiting { color: #9a6700; font-weight: 600; }

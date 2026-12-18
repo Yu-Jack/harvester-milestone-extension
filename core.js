@@ -110,7 +110,11 @@ const PR_FIELDS = `
   closingIssuesReferences(first: 10) {
     nodes { number title url state repository { nameWithOwner } milestone { title } }
   }
-  latestOpinionatedReviews(first: 50) { nodes { state author { login } } }
+  headRefOid
+  latestOpinionatedReviews(first: 50) { nodes { state submittedAt commit { oid } author { login } } }
+  timelineItems(itemTypes: [REVIEW_DISMISSED_EVENT], last: 20) {
+    nodes { ... on ReviewDismissedEvent { createdAt previousReviewState review { author { login } } } }
+  }
 `;
 
 // ---------- issue reference parsing ----------
@@ -287,40 +291,63 @@ export async function listPRs(token, { reviewer, cache } = {}) {
   }
   const prs = [...byUrl.values()];
   if (reviewer) await markReviews(token, prs, reviewer, sets[0], sets[1]);
-  for (const pr of prs) delete pr.latestOpinionatedReviews;
+  for (const pr of prs) { delete pr.latestOpinionatedReviews; delete pr.timelineItems; delete pr.headRefOid; }
   return annotate(token, prs, cache);
 }
 
 // Only approve / request-changes count as "reviewed"; comment-only reviews don't.
 const OPINION = new Set(['APPROVED', 'CHANGES_REQUESTED']);
 
-// pr.myReview = { state: 'APPROVED'|'CHANGES_REQUESTED'|null, reReview, done }
-//   reReview: reviewed before and requested again → stays on top
-//   done: approved / changes requested and not re-requested → sorted last
+// pr.myReview = { state, updated, dismissed, reReview, tier, done }
+//   state:     'APPROVED' | 'CHANGES_REQUESTED' | null — the reviewer's latest approve / request-changes review
+//   updated:   new commits since that review (head commit differs from the reviewed commit)
+//   dismissed: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW' (REST: kind unknown) | null — review dismissed, no newer one
+//   reReview:  reviewed before and review requested again
+//   tier:      0 = author is waiting on you (changes requested + updated, or review dismissed)
+//              1 = to review (new requests, re-review requests)
+//              2 = done (approved, or changes requested with no update) → sorted last, dimmed
 async function markReviews(token, prs, reviewer, requestedSet, reviewedSet) {
   const me = reviewer.toLowerCase();
+  const isMe = login => login?.toLowerCase() === me;
   for (const pr of prs) {
-    const requested = requestedSet.has(pr.url);
-    const reviewedBefore = reviewedSet.has(pr.url);
-    let state = null;
-    if (pr.latestOpinionatedReviews) {
-      state = pr.latestOpinionatedReviews.nodes.find(r => r.author?.login?.toLowerCase() === me)?.state || null;
+    const r = pr.myReview = {
+      state: null, updated: false, dismissed: null,
+      requested: requestedSet.has(pr.url), reviewedBefore: reviewedSet.has(pr.url),
+    };
+    if (!pr.latestOpinionatedReviews) continue; // REST: filled in below
+    const mine = pr.latestOpinionatedReviews.nodes.find(x => isMe(x.author?.login));
+    if (mine && OPINION.has(mine.state)) {
+      r.state = mine.state;
+      r.updated = !!mine.commit?.oid && mine.commit.oid !== pr.headRefOid;
+    } else {
+      // latestOpinionatedReviews skips dismissed reviews; the timeline keeps what was dismissed.
+      const ev = (pr.timelineItems?.nodes || []).filter(e => isMe(e.review?.author?.login)).at(-1);
+      if (ev) r.dismissed = ev.previousReviewState || 'REVIEW';
     }
-    pr.myReview = { state: OPINION.has(state) ? state : null, reReview: requested && reviewedBefore, requested, reviewedBefore };
   }
   if (!token) {
-    // REST search has no review data: look up reviews only where the result can matter (reviewed, not re-requested).
-    await pool(prs.filter(p => p.myReview.reviewedBefore && !p.myReview.requested), 4, async pr => {
+    // REST search has no review data: fetch reviews only for PRs the reviewer has reviewed.
+    await pool(prs.filter(p => p.myReview.reviewedBefore), 4, async pr => {
+      const r = pr.myReview;
       const [owner, name] = pr.repository.nameWithOwner.split('/');
       const reviews = await rest(token, `/repos/${owner}/${name}/pulls/${pr.number}/reviews?per_page=100`) || [];
-      const mine = reviews.filter(r => r.user?.login?.toLowerCase() === me && (OPINION.has(r.state) || r.state === 'DISMISSED'));
-      const lastState = mine.at(-1)?.state;
-      pr.myReview.state = OPINION.has(lastState) ? lastState : null;
+      const last = reviews.filter(x => isMe(x.user?.login) && (OPINION.has(x.state) || x.state === 'DISMISSED')).at(-1);
+      if (!last) return;
+      if (last.state === 'DISMISSED') { r.dismissed = 'REVIEW'; return; }
+      r.state = last.state;
+      if (r.state === 'CHANGES_REQUESTED') { // only this state needs "updated" (one more request)
+        const full = await rest(token, `/repos/${owner}/${name}/pulls/${pr.number}`);
+        r.updated = !!full && full.head.sha !== last.commit_id;
+      }
     });
   }
   for (const pr of prs) {
     const r = pr.myReview;
-    r.done = !!r.state && !r.requested;
+    r.reReview = r.requested && r.reviewedBefore;
+    if (r.dismissed) r.updated = true; // stale reviews are dismissed by new pushes
+    r.tier = (r.state === 'CHANGES_REQUESTED' && r.updated) || r.dismissed ? 0
+      : r.state && !r.requested ? 2 : 1;
+    r.done = r.tier === 2;
     delete r.requested;
     delete r.reviewedBefore;
   }
@@ -356,7 +383,8 @@ export function groupPRs(prs, targetMs) {
     groups.get(key).prs.push(pr);
   }
   // PRs already reviewed (and not re-requested) go last; otherwise most recently updated first.
-  const byUpdated = (a, b) => (!!a.myReview?.done - !!b.myReview?.done) || b.updatedAt.localeCompare(a.updatedAt);
+  const tier = p => p.myReview?.tier ?? 1;
+  const byUpdated = (a, b) => (tier(a) - tier(b)) || b.updatedAt.localeCompare(a.updatedAt);
   for (const g of groups.values()) g.prs.sort(byUpdated);
   none.sort(byUpdated);
   const target = groups.get(t) || { title: targetTitle, prs: [] };

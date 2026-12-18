@@ -136,10 +136,17 @@ function row(pr) {
   }
   const extra = [];
   const rv = pr.myReview;
+  const updatedChip = `<span class="chip warn" title="The author pushed commits after your review">🔄 Updated since your review</span>`;
   let reviewChip = '';
-  if (rv?.reReview) reviewChip = `<span class="chip info" title="You reviewed this before and your review is requested again">↻ Re-review</span>`;
-  else if (rv?.state === 'APPROVED') reviewChip = `<span class="chip ok" title="You approved this PR">✓ Approved</span>`;
-  else if (rv?.state === 'CHANGES_REQUESTED') reviewChip = `<span class="chip bad" title="You requested changes">✗ Changes requested</span>`;
+  if (rv?.dismissed) {
+    const what = { APPROVED: 'Approval', CHANGES_REQUESTED: 'Changes request' }[rv.dismissed] || 'Review';
+    reviewChip = `<span class="chip info" title="Your ${what.toLowerCase()} was dismissed (usually by a new push)">⊘ ${what} dismissed</span>` + updatedChip;
+  } else if (rv?.state === 'CHANGES_REQUESTED') {
+    reviewChip = `<span class="chip bad" title="You requested changes">✗ Changes requested</span>` + (rv.updated ? updatedChip : '');
+  } else if (rv?.state === 'APPROVED') {
+    reviewChip = `<span class="chip ok" title="You approved this PR">✓ Approved</span>`;
+  }
+  if (rv?.reReview && rv.tier !== 0) reviewChip += `<span class="chip info" title="You reviewed this before and your review is requested again">↻ Re-review</span>`;
   if (pr.issues?.length > 1) extra.push(`also #${pr.issues.filter(i => i.url !== up.url).map(i => i.number).join(', #')}`);
   if (pr.milestone?.title) extra.push(`PR ms ${esc(pr.milestone.title)}`);
   return `<li class="${rv?.done ? 'done' : ''}">
@@ -148,9 +155,16 @@ function row(pr) {
   </li>`;
 }
 
+function reviewSummary(prs) {
+  const waiting = prs.filter(p => p.myReview?.tier === 0).length;
+  const done = prs.filter(p => p.myReview?.done).length;
+  const parts = [waiting && `<b class="waiting">${waiting} waiting on you</b>`, done && `${done} reviewed`].filter(Boolean);
+  return parts.length ? `<span class="done-count">${parts.join(' · ')}</span>` : '';
+}
+
 function group(g, { cls = '', open = false, icon = '' } = {}) {
   return `<details class="${cls}" ${open ? 'open' : ''}>
-    <summary>${icon}${esc(g.title)}${(n => n ? `<span class="done-count">${n} reviewed</span>` : '')(g.prs.filter(p => p.myReview?.done).length)}<span class="count">${g.prs.length}</span></summary>
+    <summary>${icon}${esc(g.title)}${reviewSummary(g.prs)}<span class="count">${g.prs.length}</span></summary>
     ${g.prs.length ? `<ul>${g.prs.map(row).join('')}</ul>` : `<div class="empty">No PRs for this milestone</div>`}
   </details>`;
 }

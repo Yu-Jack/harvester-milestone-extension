@@ -16,3 +16,9 @@ Only `harvester/*` issues count; the first non-[EPIC] issue is the primary one.
   e.g. `⬇ PRs #12543 #12539 +1 mention` (green open, gray draft, purple merged, red closed).
   Listed = the issue is in the PR's Related Issue section (or anywhere in the body if it has none); PRs that only mention it in
   other text go into "+N mentions" (hover for the list). Uses the search quota, not the 60/hour core quota.
+- With a reviewer set, each milestone group is ordered by what that reviewer needs to do:
+  1. Waiting on you: `✗ Changes requested` + `🔄 Updated since your review` (head commit changed), or
+     `⊘ Approval dismissed` + `🔄 Updated since your review` (stale approval dismissed by a push)
+  2. To review: new requests and `↻ Re-review`
+  3. Done (dimmed): `✓ Approved`, or `✗ Changes requested` with no new commits
+  Comment-only reviews don't count. Approved PRs stay "done" even after new commits unless the review is requested again.
