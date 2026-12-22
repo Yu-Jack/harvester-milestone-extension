@@ -3,10 +3,10 @@
 import { orgOf } from './config.js';
 import { gql, rest, restPR } from './github.js';
 import { markReviews, summarizeReviewers } from './reviews.js';
-import { attachUpstream } from './upstream.js';
+import { attachUpstream, findIssuesGql, refResolver } from './upstream.js';
 
 const PR_FIELDS = `
-  number title url isDraft createdAt updatedAt body
+  id number title url isDraft createdAt updatedAt body
   author { login __typename }
   repository { nameWithOwner hasIssuesEnabled }
   milestone { title }
@@ -28,13 +28,14 @@ const PR_FIELDS = `
 const RAW_REVIEW_FIELDS = ['reviews', 'comments', 'latestOpinionatedReviews', 'timelineItems', 'reviewRequests', 'headRefOid'];
 
 const SEARCH_PAGE = 100; // GitHub's max; pages only carry ids, so they stay fast
-const DETAIL_BATCH = 25; // PRs per nodes(ids:) query with the full PR_FIELDS
+const DETAIL_BATCH = 10; // PRs per nodes(ids:) query; small batches in parallel beat big ones (~1.5s vs ~2.5s for 25)
 
 /**
- * Loads full PR_FIELDS by node id in batches, once per id across all searches of a run.
+ * Loads full PR_FIELDS by node id in batches, once per id across all searches of a run, and resolves each
+ * batch's upstream issues as soon as it arrives (so that doesn't wait for the slowest batch).
  * load(ids) → Promise<PR[]> in the given order (ids GitHub can't resolve are dropped).
  */
-function prLoader(token) {
+function prLoader(token, resolve) {
   const byId = new Map(); // id → Promise<PR | null>
   return ids => {
     const fresh = [...new Set(ids)].filter(id => !byId.has(id));
@@ -42,7 +43,10 @@ function prLoader(token) {
       const part = fresh.slice(i, i + DETAIL_BATCH);
       const batch = gql(token, `
         query($ids: [ID!]!) { nodes(ids: $ids) { ... on PullRequest { ${PR_FIELDS} } } }`, { ids: part })
-        .then(d => d.nodes);
+        .then(async d => {
+          await findIssuesGql(token, d.nodes.filter(n => n?.number), resolve);
+          return d.nodes;
+        });
       // Awaited later via Promise.all; this only stops an early failure from counting as unhandled meanwhile.
       batch.catch(() => {});
       part.forEach((id, j) => byId.set(id, batch.then(nodes => nodes[j]?.number ? nodes[j] : null)));
@@ -51,27 +55,43 @@ function prLoader(token) {
   };
 }
 
-/** Page through the search for ids only, starting each page's detail batches as soon as the page arrives. */
+const SEARCH_IDS = `
+  query($q: String!, $after: String) {
+    search(type: ISSUE, query: $q, first: ${SEARCH_PAGE}, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes { ... on PullRequest { id } }
+    }
+  }`;
+
+/** GitHub's search cursors are base64("cursor:<offset>"), so every page can be asked for at once. */
+const searchCursor = offset => btoa(`cursor:${offset}`);
+
+/**
+ * Search for ids only and load their details. All pages up to `limit` are requested at once with computed cursors
+ * (pages past the end come back empty and cost little); each page's details start as soon as it arrives. If the
+ * first page's cursor isn't in the expected format, falls back to paging one by one.
+ */
 async function searchGql(token, query, load, limit = 300) {
-  const pages = [];
-  let after = null;
-  for (let seen = 0; seen < limit;) {
-    const data = await gql(token, `
-      query($q: String!, $after: String) {
-        search(type: ISSUE, query: $q, first: ${SEARCH_PAGE}, after: $after) {
-          pageInfo { hasNextPage endCursor }
-          nodes { ... on PullRequest { id } }
-        }
-      }`, { q: query, after }, { first: true }); // the next page and its details wait on this one
-    const ids = data.search.nodes.map(n => n?.id).filter(Boolean);
-    seen += ids.length;
-    const page = load(ids);
-    page.catch(() => {}); // see prLoader
-    pages.push(page);
-    if (!data.search.pageInfo.hasNextPage) break;
-    after = data.search.pageInfo.endCursor;
+  const page = after => gql(token, SEARCH_IDS, { q: query, after }, { first: true }).then(d => d.search);
+  const idsOf = res => res.nodes.map(n => n?.id).filter(Boolean);
+  const pageCount = Math.ceil(limit / SEARCH_PAGE);
+  const ahead = Array.from({ length: pageCount - 1 }, (_, i) => page(searchCursor((i + 1) * SEARCH_PAGE)));
+  ahead.forEach(p => p.catch(() => {})); // unused when the first page is the last one
+  const first = await page(null);
+  const loads = [load(idsOf(first))];
+  if (first.pageInfo.hasNextPage) {
+    if (first.pageInfo.endCursor === searchCursor(SEARCH_PAGE)) {
+      for (const p of ahead) loads.push(p.then(res => load(idsOf(res))));
+    } else {
+      for (let res = first, seen = idsOf(first).length; res.pageInfo.hasNextPage && seen < limit;) {
+        res = await page(res.pageInfo.endCursor);
+        seen += idsOf(res).length;
+        loads.push(load(idsOf(res)));
+      }
+    }
   }
-  return (await Promise.all(pages)).flat();
+  loads.forEach(p => p.catch(() => {})); // see prLoader
+  return (await Promise.all(loads)).flat();
 }
 
 async function searchRest(query, limit = 300) {
@@ -86,7 +106,6 @@ async function searchRest(query, limit = 300) {
 
 /** Search silently ignores teams the token can't see (and then matches every PR), so check the team first. */
 async function assertTeamVisible(token, team) {
-  if (!token) throw new Error('Team requests need a GitHub token with the read:org scope (set it in Options).');
   const [org, slug] = team.split('/');
   let seen = null;
   try {
@@ -101,7 +120,8 @@ async function assertTeamVisible(token, team) {
  * team-review-requested: qualifiers are OR'ed by GitHub, so several orgs / teams still take one query each.
  */
 function buildQueries(reviewer, orgs, teams) {
-  const base = `${orgs.map(o => `org:${o}`).join(' ')} is:pr is:open draft:false archived:false`;
+  // sort: a fixed order, so pages requested in parallel don't overlap or skip (best match isn't guaranteed stable).
+  const base = `${orgs.map(o => `org:${o}`).join(' ')} is:pr is:open draft:false archived:false sort:created-desc`;
   const q = {};
   if (reviewer) {
     q.requested = `${base} user-review-requested:${reviewer}`;
@@ -110,6 +130,21 @@ function buildQueries(reviewer, orgs, teams) {
   if (teams.length) q.team = `${base} ${teams.map(t => `team-review-requested:${t}`).join(' ')}`;
   if (!reviewer && !teams.length) q.all = base;
   return q;
+}
+
+/**
+ * Start loading what the previous result had (its PRs by id, and the issue refs their bodies needed) while the
+ * searches run. Most PRs are still there, so their details are in by the time the search lists them; only
+ * new ones wait on the search. The result is still exactly what the searches return.
+ */
+function warmUp(load, resolve, prev) {
+  const ids = prev.map(p => p.id).filter(Boolean);
+  const refs = prev.flatMap(p => p.refs || []).map(s => {
+    const [repo, n] = s.split('#');
+    return { repo, number: +n };
+  });
+  load(ids).catch(() => {}); // failures surface when the search asks for the same ids
+  if (refs.length) resolve(refs).catch(() => {});
 }
 
 /** Fields derived from the raw review data, then drop the raw data (keeps stored results small). */
@@ -127,16 +162,21 @@ function finishReviewData(prs) {
  * reviewer: GitHub login; PRs requesting their review or already reviewed by them.
  * teams:    ["org/slug", …] — also PRs requesting these teams' review (needs read:org). Tagged pr.viaTeam.
  * cache:    issue cache used without a token (see upstream.js).
+ * warm:     PRs from the previous result of the same query, to start loading early (token only; see warmUp).
  */
-export async function listPRs(token, { orgs = ['harvester'], reviewer, teams = [], cache } = {}) {
-  await Promise.all(teams.map(t => assertTeamVisible(token, t)));
+export async function listPRs(token, { orgs = ['harvester'], reviewer, teams = [], cache, warm } = {}) {
+  if (teams.length && !token) throw new Error('Team requests need a GitHub token with the read:org scope (set it in Options).');
   const byUrl = new Map();
   const sets = {};
-  // The searches are independent, so run them together; each one's pages stay sequential (cursor), and
+  // The searches are independent, so run them together (each one's pages too, see searchGql), and
   // gql() keeps all requests within GQL_CONCURRENCY. Merged in query order, as when they ran one by one.
   const queries = Object.entries(buildQueries(reviewer, orgs, teams));
-  const load = token && prLoader(token);
-  const results = await Promise.all(queries.map(([, q]) => token ? searchGql(token, q, load) : searchRest(q)));
+  const resolve = token && refResolver(token);
+  const load = token && prLoader(token, resolve);
+  const searches = queries.map(([, q]) => token ? searchGql(token, q, load) : searchRest(q));
+  if (token && warm?.length) warmUp(load, resolve, warm);
+  // Checked alongside the searches; a failure rejects the whole run before any result is used.
+  const [results] = await Promise.all([Promise.all(searches), ...teams.map(t => assertTeamVisible(token, t))]);
   queries.forEach(([name], i) => {
     sets[name] = new Set(results[i].map(p => p.url));
     for (const pr of results[i]) byUrl.set(pr.url, pr);
@@ -150,6 +190,12 @@ export async function listPRs(token, { orgs = ['harvester'], reviewer, teams = [
   finishReviewData(prs);
   for (const pr of prs) pr.org = orgOf(pr.repository.nameWithOwner);
   return attachUpstream(token, prs, cache);
+}
+
+/** The previous result's PRs if it was for the same query (else null): the `warm` option of listPRs. */
+export function warmFrom(last, { orgs, reviewer, teams }) {
+  const key = q => JSON.stringify([[...q.orgs].sort(), (q.reviewer || '').toLowerCase(), [...(q.teams || [])].sort()]);
+  return last?.prs && key(last) === key({ orgs, reviewer, teams }) ? last.prs : null;
 }
 
 /** One PR with its upstream issue (used by the PR-page badge). */

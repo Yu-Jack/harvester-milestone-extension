@@ -3,7 +3,7 @@
 export { ORGS, ORG_IDS, orgOf, mainRepoOf, orgLabel, ISSUE_TTL, AUTO_FETCH_MINUTES } from './config.js';
 export { rate } from './github.js';
 export { normMs, compareMs, defaultTarget, isVersion } from './milestones.js';
-export { listPRs, getPR } from './pulls.js';
+export { listPRs, getPR, warmFrom } from './pulls.js';
 export { getIssuePRs } from './issue-prs.js';
 export { groupPRs } from './group.js';
 export { TIER } from './reviews.js';

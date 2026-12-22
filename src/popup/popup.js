@@ -1,6 +1,6 @@
 // Popup entry point: wires the controls, fetches PRs on demand, renders the grouped list.
 
-import { AUTO_FETCH_MINUTES, listPRs, mainRepoOf, orgOf, rate } from '../lib/index.js';
+import { AUTO_FETCH_MINUTES, listPRs, mainRepoOf, orgOf, rate, warmFrom } from '../lib/index.js';
 import { loadIssueCache, saveIssueCache, saveSettings, upgradeLast } from '../shared/storage.js';
 import { refreshMilestoneOptions, setupMilestonePickers, setupReviewerPicker } from './pickers.js';
 import { emptyHTML, errorHTML, listHTML, loadingHTML, metaLine, orgTabsHTML, staleHint } from './render.js';
@@ -84,7 +84,7 @@ async function fetchPRs() {
   out.innerHTML = loadingHTML(orgs, reviewer, teams);
   const issueCache = await loadIssueCache();
   try {
-    const prs = await listPRs(state.token, { orgs, reviewer, teams, cache: issueCache });
+    const prs = await listPRs(state.token, { orgs, reviewer, teams, cache: issueCache, warm: warmFrom(state.last, { orgs, reviewer, teams }) });
     state.last = { prs, reviewer, orgs, teams, at: new Date().toISOString(), rate: { ...rate } };
     await saveSettings({ last: state.last });
     refreshMilestoneOptions();

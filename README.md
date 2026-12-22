@@ -48,6 +48,16 @@ the PR's repo. Bare `#N` in bot PRs (release notes) are ignored.
 - Text size (Options): two sliders, 80–150%, for the popup (fonts and width; next time it opens) and for the badges
   on GitHub pages (applied to open tabs right away). Every font size is `calc(Npx * var(--fs))`, so ratios stay.
 
+## Speed (with a token)
+
+A refresh is ~2–2.5 s when the previous result was for the same query, ~4–5 s otherwise (both orgs, ~230 PRs).
+- Search pages carry ids only and are all requested at once: GitHub's cursors are `base64("cursor:<offset>")`, so
+  pages 2–3 don't wait for page 1 (empty pages past the end are cheap). Fixed `sort:created-desc` keeps pages from overlapping.
+- Details load 10 PRs per `nodes(ids:)` query, up to 40 queries in flight (latency grows with nodes per query).
+- Each detail batch resolves its upstream issue refs right away instead of after all batches.
+- Warm start: the previous result's PR ids and body refs (`pr.id`, `pr.refs`) start loading alongside the searches,
+  so only PRs new since then wait for the search. The list is still exactly what the searches return.
+
 ## Code layout
 
 ```

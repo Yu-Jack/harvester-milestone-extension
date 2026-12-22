@@ -57,7 +57,7 @@ async function autoFetch() {
   if (!token || !last) return;
   const { reviewer, orgs, teams } = last;
   try {
-    const prs = await listPRs(token, { orgs, reviewer, teams });
+    const prs = await listPRs(token, { orgs, reviewer, teams, warm: last.prs });
     // The popup may have fetched something else meanwhile; don't overwrite a newer result.
     const { last: now } = await getSettings(['last']);
     if (now && now.at > last.at) return;

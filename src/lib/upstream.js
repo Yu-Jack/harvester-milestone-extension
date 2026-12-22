@@ -59,22 +59,48 @@ async function findIssuesRest(prs, cache) {
   });
 }
 
-/** With a token: linked (closing) issues if any, else body refs resolved in one batch. */
-async function findIssuesGql(token, prs) {
+/**
+ * With a token: ref → Issue lookups shared across a run, so batches resolved one by one don't ask for the same
+ * issue twice. resolve(refs) → Promise<Map<refKey, Issue | null>> covering those refs.
+ */
+export function refResolver(token) {
+  const byKey = new Map(); // refKey → Promise<Issue | null>
+  return async refs => {
+    const fresh = uniqRefs(refs).filter(r => !byKey.has(refKey(r.repo, r.number)));
+    if (fresh.length) {
+      const batch = resolveRefsGql(token, fresh);
+      batch.catch(() => {}); // awaited below / by later callers
+      for (const r of fresh) byKey.set(refKey(r.repo, r.number), batch.then(m => m.get(refKey(r.repo, r.number))));
+    }
+    const keys = refs.map(r => refKey(r.repo, r.number));
+    return new Map(await Promise.all(keys.map(async k => [k, await byKey.get(k)])));
+  };
+}
+
+/**
+ * With a token: linked (closing) issues if any, else body refs resolved in one batch (pr.refs: the refs looked up,
+ * "owner/repo#N"). Skips PRs that already have pr.issues.
+ */
+export async function findIssuesGql(token, prs, resolve = refResolver(token)) {
   const pending = new Map(); // pr → refs
   for (const pr of prs) {
+    if (pr.issues) continue;
     const closing = pr.closingIssuesReferences?.nodes || [];
     if (closing.length) pr.issues = closing;
     else pending.set(pr, candidateRefs(pr));
   }
   if (!pending.size) return;
-  const resolved = await resolveRefsGql(token, uniqRefs([...pending.values()].flat()));
-  for (const [pr, refs] of pending) pr.issues = refs.map(r => resolved.get(refKey(r.repo, r.number))).filter(Boolean);
+  const resolved = await resolve([...pending.values()].flat());
+  for (const [pr, refs] of pending) {
+    pr.issues = refs.map(r => resolved.get(refKey(r.repo, r.number))).filter(Boolean);
+    pr.refs = refs.map(r => `${r.repo}#${r.number}`); // kept, so the next run can look them up early (see listPRs)
+  }
 }
 
 /**
  * Sets on each PR: issues (all referenced issues), upstream (primary = first non-Epic issue) and
- * upstreamMilestone. Drops the raw body / closing refs afterwards.
+ * upstreamMilestone. Drops the raw body / closing refs afterwards. PRs that already have pr.issues (resolved
+ * while loading, see pulls.js) aren't looked up again.
  */
 export async function attachUpstream(token, prs, cache = new Map()) {
   if (token) await findIssuesGql(token, prs);

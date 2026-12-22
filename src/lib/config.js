@@ -16,7 +16,10 @@ export const mainRepoOf = orgOrRepo => ORGS[orgOf(orgOrRepo)]?.mainRepo;
 export const orgLabel = org => ORGS[org]?.label || org;
 /** How long resolved issues stay in the persisted cache (only used without a token). */
 export const ISSUE_TTL = 30 * 60 * 1000;
-/** Max GraphQL requests in flight at once, across a whole run; keeps well under GitHub's secondary limits. */
-export const GQL_CONCURRENCY = 5;
+/**
+ * Max GraphQL requests in flight at once, across a whole run. GitHub's secondary limit is 100 concurrent requests;
+ * small batches with many in flight are what keeps a refresh fast (latency grows with nodes per query).
+ */
+export const GQL_CONCURRENCY = 40;
 /** Background refresh of the popup's last result (with a token only). */
 export const AUTO_FETCH_MINUTES = 20;
