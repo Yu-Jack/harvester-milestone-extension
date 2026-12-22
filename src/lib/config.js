@@ -5,3 +5,5 @@ export const ORG = 'harvester';
 export const MAIN_REPO = `${ORG}/harvester`;
 /** How long resolved issues stay in the persisted cache (only used without a token). */
 export const ISSUE_TTL = 30 * 60 * 1000;
+/** Max GraphQL requests in flight at once, across a whole run; keeps well under GitHub's secondary limits. */
+export const GQL_CONCURRENCY = 5;

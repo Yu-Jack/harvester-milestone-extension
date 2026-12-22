@@ -31,22 +31,51 @@ export function isBot(pr) {
   return pr.author?.__typename === 'Bot' || /\[bot\]$|^renovate|^dependabot/i.test(pr.author?.login || '');
 }
 
-async function searchGql(token, query, limit = 300) {
-  const out = [];
+const SEARCH_PAGE = 100; // GitHub's max; pages only carry ids, so they stay fast
+const DETAIL_BATCH = 25; // PRs per nodes(ids:) query with the full PR_FIELDS
+
+/**
+ * Loads full PR_FIELDS by node id in batches, once per id across all searches of a run.
+ * load(ids) → Promise<PR[]> in the given order (ids GitHub can't resolve are dropped).
+ */
+function prLoader(token) {
+  const byId = new Map(); // id → Promise<PR | null>
+  return ids => {
+    const fresh = [...new Set(ids)].filter(id => !byId.has(id));
+    for (let i = 0; i < fresh.length; i += DETAIL_BATCH) {
+      const part = fresh.slice(i, i + DETAIL_BATCH);
+      const batch = gql(token, `
+        query($ids: [ID!]!) { nodes(ids: $ids) { ... on PullRequest { ${PR_FIELDS} } } }`, { ids: part })
+        .then(d => d.nodes);
+      // Awaited later via Promise.all; this only stops an early failure from counting as unhandled meanwhile.
+      batch.catch(() => {});
+      part.forEach((id, j) => byId.set(id, batch.then(nodes => nodes[j]?.number ? nodes[j] : null)));
+    }
+    return Promise.all(ids.map(id => byId.get(id))).then(prs => prs.filter(Boolean));
+  };
+}
+
+/** Page through the search for ids only, starting each page's detail batches as soon as the page arrives. */
+async function searchGql(token, query, load, limit = 300) {
+  const pages = [];
   let after = null;
-  while (out.length < limit) {
+  for (let seen = 0; seen < limit;) {
     const data = await gql(token, `
       query($q: String!, $after: String) {
-        search(type: ISSUE, query: $q, first: 50, after: $after) {
+        search(type: ISSUE, query: $q, first: ${SEARCH_PAGE}, after: $after) {
           pageInfo { hasNextPage endCursor }
-          nodes { ... on PullRequest { ${PR_FIELDS} } }
+          nodes { ... on PullRequest { id } }
         }
-      }`, { q: query, after });
-    out.push(...data.search.nodes.filter(n => n?.number));
+      }`, { q: query, after }, { first: true }); // the next page and its details wait on this one
+    const ids = data.search.nodes.map(n => n?.id).filter(Boolean);
+    seen += ids.length;
+    const page = load(ids);
+    page.catch(() => {}); // see prLoader
+    pages.push(page);
     if (!data.search.pageInfo.hasNextPage) break;
     after = data.search.pageInfo.endCursor;
   }
-  return out;
+  return (await Promise.all(pages)).flat();
 }
 
 async function searchRest(query, limit = 300) {
@@ -102,11 +131,15 @@ export async function listPRs(token, { reviewer, team, cache } = {}) {
   if (team) await assertTeamVisible(token, team);
   const byUrl = new Map();
   const sets = {};
-  for (const [name, q] of Object.entries(buildQueries(reviewer, team))) {
-    const found = token ? await searchGql(token, q) : await searchRest(q);
-    sets[name] = new Set(found.map(p => p.url));
-    for (const pr of found) byUrl.set(pr.url, pr);
-  }
+  // The searches are independent, so run them together; each one's pages stay sequential (cursor), and
+  // gql() keeps all requests within GQL_CONCURRENCY. Merged in query order, as when they ran one by one.
+  const queries = Object.entries(buildQueries(reviewer, team));
+  const load = token && prLoader(token);
+  const results = await Promise.all(queries.map(([, q]) => token ? searchGql(token, q, load) : searchRest(q)));
+  queries.forEach(([name], i) => {
+    sets[name] = new Set(results[i].map(p => p.url));
+    for (const pr of results[i]) byUrl.set(pr.url, pr);
+  });
   const prs = [...byUrl.values()];
   if (reviewer) {
     await markReviews(token, prs, reviewer, sets, team);

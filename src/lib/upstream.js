@@ -1,6 +1,6 @@
 // PR → upstream issue (and its milestone).
 
-import { ISSUE_TTL } from './config.js';
+import { GQL_CONCURRENCY, ISSUE_TTL } from './config.js';
 import { gql, rest, restIssue } from './github.js';
 import { candidateRefs, uniqRefs } from './refs.js';
 import { pool, refKey } from './util.js';
@@ -11,8 +11,9 @@ const isEpic = issue => /^\s*\[epic\]/i.test(issue.title);
 async function resolveRefsGql(token, refs) {
   const map = new Map();
   const CHUNK = 40;
-  for (let i = 0; i < refs.length; i += CHUNK) {
-    const part = refs.slice(i, i + CHUNK);
+  const chunks = [];
+  for (let i = 0; i < refs.length; i += CHUNK) chunks.push(refs.slice(i, i + CHUNK));
+  await pool(chunks, GQL_CONCURRENCY, async part => {
     const q = part.map((r, j) => {
       const [owner, name] = r.repo.split('/');
       return `r${j}: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) {
@@ -23,12 +24,15 @@ async function resolveRefsGql(token, refs) {
       }`;
     }).join('\n');
     let data;
-    try { data = await gql(token, `query { ${q} }`); } catch { data = {}; }
+    try { data = await gql(token, `query { ${q} }`); } catch (err) {
+      if (err.rateLimited) throw err; // don't hide a rate limit as "no upstream issue"
+      data = {};
+    }
     part.forEach((r, j) => {
       const node = data?.[`r${j}`]?.issueOrPullRequest;
       map.set(refKey(r.repo, r.number), node?.__typename === 'Issue' ? node : null);
     });
-  }
+  });
   return map;
 }
 

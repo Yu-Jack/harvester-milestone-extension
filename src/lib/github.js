@@ -1,23 +1,59 @@
 // GitHub API clients. GraphQL needs a token; REST works without one (60 requests/hour).
 
+import { GQL_CONCURRENCY } from './config.js';
+import { limiter } from './util.js';
+
 const API = 'https://api.github.com';
 
 /** Core REST rate limit seen on the last response (search has its own quota). */
 export const rate = { remaining: null, limit: null, reset: null };
 
-export async function gql(token, query, variables = {}) {
+const hhmm = ms => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function rateLimitError(message) {
+  return Object.assign(new Error(message), { rateLimited: true });
+}
+
+/** Every GraphQL request goes through this, so all callers together stay within GQL_CONCURRENCY. */
+const gqlSlot = limiter(GQL_CONCURRENCY);
+
+/**
+ * POST a GraphQL query (queued behind GQL_CONCURRENCY; `first` jumps the queue). On a secondary rate limit with a short Retry-After,
+ * waits and retries once; otherwise throws an Error with `rateLimited: true` so batch callers don't swallow it.
+ */
+export const gql = (token, query, variables = {}, { first = false } = {}) =>
+  gqlSlot(() => postGql(token, query, variables), { first });
+
+// The retry stays inside the slot it already holds (re-queuing could deadlock when every slot retries).
+async function postGql(token, query, variables, retried = false) {
   const res = await fetch(`${API}/graphql`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ query, variables }),
   });
+  const h = k => res.headers.get(k);
   if (res.status === 401) throw new Error('GitHub token is invalid or expired. Update it in Options.');
+  if (res.status === 403 || res.status === 429) {
+    if (h('x-ratelimit-remaining') === '0') {
+      throw rateLimitError(`GitHub GraphQL rate limit reached. Resets at ${hhmm(+h('x-ratelimit-reset') * 1000)}.`);
+    }
+    const wait = +(h('retry-after') ?? NaN) * 1000;
+    if (!retried && wait >= 0 && wait <= 60_000) {
+      await sleep(wait);
+      return postGql(token, query, variables, true);
+    }
+    throw rateLimitError('GitHub secondary rate limit hit (too many requests at once). Try again in a minute.');
+  }
   const json = await res.json();
+  if (json.errors?.some(e => e.type === 'RATE_LIMITED')) {
+    const reset = h('x-ratelimit-reset');
+    throw rateLimitError(`GitHub GraphQL rate limit reached. Resets at ${reset ? hhmm(+reset * 1000) : 'later'}.`);
+  }
   if (json.errors?.length && !json.data) throw new Error(json.errors.map(e => e.message).join('; '));
   return json.data;
 }
-
-const hhmm = ms => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
 /** GET `path`; returns null on 404. Throws readable errors for auth and rate limits. */
 export async function rest(token, path) {
