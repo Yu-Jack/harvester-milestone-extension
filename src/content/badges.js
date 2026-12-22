@@ -1,11 +1,11 @@
 // Badge HTML for PR and issue pages. Classic script; shares window.HUM.
 (() => {
   const HUM = (window.HUM = window.HUM || {});
-  const MAIN_REPO = 'harvester/harvester';
+  const MAIN_REPOS = new Set(['harvester/harvester', 'longhorn/longhorn']); // same as ORGS in src/lib/config.js
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = t => (t || '').trim().replace(/^v(?=\d)/i, '').toLowerCase(); // same as normMs in src/lib
-  const shortRepo = r => (r === MAIN_REPO ? '' : r.replace('harvester/', ''));
+  const shortRepo = r => (MAIN_REPOS.has(r.toLowerCase()) ? '' : r.split('/')[1]);
 
   function errorBadge(label, error) {
     const reset = error.match(/Resets at ([\d:]+)/)?.[1];

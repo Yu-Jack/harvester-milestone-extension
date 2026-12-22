@@ -83,12 +83,13 @@ function tierOf(r, requested) {
  *   reReview:  reviewed before and review requested again
  *   tier:      TIER.WAITING (changes requested + updated, dismissed, or author replied) | TIER.TO_REVIEW | TIER.DONE
  * `requested` / `reviewed` / `team`: Sets of PR urls from the review-requested / reviewed-by / team searches.
- * team: "org/slug" when team requests are included — a re-request to the team counts as one to you.
+ * teams: ["org/slug", …] when team requests are included — a re-request to one of them counts as one to you.
  */
-export async function markReviews(token, prs, reviewer, { requested, reviewed, team: teamSet }, team) {
+export async function markReviews(token, prs, reviewer, { requested, reviewed, team: teamSet }, teams = []) {
   const me = reviewer.toLowerCase();
   const isMe = login => login?.toLowerCase() === me;
-  const isMyTeam = slug => !!team && slug?.toLowerCase() === team.toLowerCase();
+  const mine = new Set(teams.map(t => t.toLowerCase()));
+  const isMyTeam = slug => !!slug && mine.has(slug.toLowerCase());
   for (const pr of prs) {
     pr.myReview = { state: null, updated: false, dismissed: null };
     if (pr.latestOpinionatedReviews) readGqlReview(pr, isMe, pr.myReview);

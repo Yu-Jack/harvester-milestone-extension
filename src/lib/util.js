@@ -24,5 +24,10 @@ export function limiter(n) {
   };
 }
 
+/** Bot-authored PR (renovate, dependabot, …). */
+export function isBot(pr) {
+  return pr.author?.__typename === 'Bot' || /\[bot\]$|^renovate|^dependabot/i.test(pr.author?.login || '');
+}
+
 /** Case-insensitive key for an issue/PR reference: "owner/repo#123". */
 export const refKey = (repo, number) => `${repo.toLowerCase()}#${number}`;

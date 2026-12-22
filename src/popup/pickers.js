@@ -1,45 +1,69 @@
 // The milestone and reviewer dropdowns.
 
-import { compareMs, defaultTarget, isVersion, normMs } from '../lib/index.js';
+import { compareMs, defaultTarget, esc, isVersion, normMs, orgLabel } from '../lib/index.js';
 import { saveSettings } from '../shared/storage.js';
 import { createMenu } from './menu.js';
-import { $, state, typedReviewer, visiblePRs } from './state.js';
+import { $, prOrg, state, typedReviewer, visiblePRs } from './state.js';
 
-/** Milestone options = open milestones ∪ milestones seen on upstream issues ∪ the saved target. */
+const targetButton = org => $(`target-${org}`);
+
+/** Per org, milestone options = open milestones ∪ milestones seen on its upstream issues ∪ its saved target. */
 export function refreshMilestoneOptions() {
-  const seen = new Map();
-  const add = t => { if (t && !seen.has(normMs(t))) seen.set(normMs(t), t); };
-  state.openMilestones.forEach(add);
-  (state.last?.prs || []).forEach(p => add(p.upstreamMilestone));
-  add(state.target);
-  state.milestoneTitles = [...seen.values()].sort(compareMs);
-  if (!state.target || !seen.has(normMs(state.target))) state.target = defaultTarget(state.milestoneTitles);
-  $('targetLabel').textContent = state.target || 'Loading…';
+  for (const org of state.orgs) {
+    const seen = new Map();
+    const add = t => { if (t && !seen.has(normMs(t))) seen.set(normMs(t), t); };
+    (state.openMilestones[org] || []).forEach(add);
+    (state.last?.prs || []).filter(p => prOrg(p) === org).forEach(p => add(p.upstreamMilestone));
+    add(state.targets[org]);
+    const titles = [...seen.values()].sort(compareMs);
+    state.milestoneTitles[org] = titles;
+    if (!state.targets[org] || !seen.has(normMs(state.targets[org]))) state.targets[org] = defaultTarget(titles);
+    targetButton(org).querySelector('.label').textContent = state.targets[org] || 'Loading…';
+  }
 }
 
-/** onChange(): called after a milestone is picked (only regroups, no fetch). */
-export function setupMilestonePicker(onChange) {
+/**
+ * One milestone picker per enabled org (each org has its own versions), all shown at once; the result tabs only
+ * switch the list. With one org it looks like a single "Milestone" field.
+ * onChange(): called after a milestone is picked (only regroups, no fetch).
+ */
+export function setupMilestonePickers(onChange) {
+  const multi = state.orgs.length > 1;
+  $('msCol').classList.toggle('multi', multi);
+  $('msCol').innerHTML = '<span class="col-label">Milestone</span>' + state.orgs.map(org => `
+    <div class="field ms${multi ? ' row' : ''}">
+      ${multi ? `<span class="org">${esc(orgLabel(org))}</span>` : ''}
+      <button type="button" id="target-${org}" class="combo" aria-haspopup="listbox" aria-expanded="false"><span class="label">Loading…</span><i class="caret"></i></button>
+    </div>`).join('');
+  for (const org of state.orgs) setupMilestonePicker(org, onChange);
+}
+
+function setupMilestonePicker(org, onChange) {
+  const button = targetButton(org);
   const menu = createMenu({
-    anchor: $('target'),
+    anchor: button,
     getItems: () => {
       const counts = {};
-      for (const p of visiblePRs()) if (p.upstreamMilestone) counts[normMs(p.upstreamMilestone)] = (counts[normMs(p.upstreamMilestone)] || 0) + 1;
-      return state.milestoneTitles.map(t => ({
+      for (const p of visiblePRs()) {
+        if (prOrg(p) !== org || !p.upstreamMilestone) continue;
+        counts[normMs(p.upstreamMilestone)] = (counts[normMs(p.upstreamMilestone)] || 0) + 1;
+      }
+      return state.milestoneTitles[org].map(t => ({
         value: t,
         section: isVersion(t) ? 'Versions' : 'Other',
         badge: counts[normMs(t)] ? String(counts[normMs(t)]) : '',
       }));
     },
-    isSelected: v => normMs(v) === normMs(state.target),
+    isSelected: v => normMs(v) === normMs(state.targets[org]),
     onPick: async v => {
-      state.target = v;
-      $('targetLabel').textContent = v;
-      await saveSettings({ target: v });
+      state.targets = { ...state.targets, [org]: v };
+      button.querySelector('.label').textContent = v;
+      await saveSettings({ targets: state.targets });
       onChange();
     },
   });
-  $('target').onclick = () => (menu.isOpen ? menu.close() : menu.open());
-  $('target').onkeydown = e => {
+  button.onclick = () => (menu.isOpen ? menu.close() : menu.open());
+  button.onkeydown = e => {
     if (!menu.onKey(e) && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); menu.open(); }
   };
 }

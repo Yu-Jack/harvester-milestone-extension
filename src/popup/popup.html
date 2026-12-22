@@ -4,10 +4,7 @@
 <body>
   <header>
     <div class="bar">
-      <div class="field ms">
-        <span>Milestone</span>
-        <button type="button" id="target" class="combo" aria-haspopup="listbox" aria-expanded="false"><span id="targetLabel">Loading…</span><i class="caret"></i></button>
-      </div>
+      <div class="ms-col" id="msCol"></div><!-- one milestone picker per org, see pickers.js -->
       <div class="field rv">
         <span>Reviewer <a href="#" id="saveDefault" title="Use this reviewer by default"></a></span>
         <input id="reviewer" class="combo-input" placeholder="anyone" spellcheck="false" autocomplete="off" aria-haspopup="listbox" aria-expanded="false">
@@ -22,6 +19,7 @@
       <a href="#" id="options">Options</a>
     </div>
     <div id="meta"></div>
+    <nav id="orgTabs" class="org-tabs" role="tablist" hidden></nav>
   </header>
   <main id="out"></main>
   <script src="../shared/tooltip.js"></script>

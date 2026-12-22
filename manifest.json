@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Harvester Upstream Milestone",
   "version": "0.1.0",
-  "description": "List Harvester PRs by the milestone of their upstream issue, and show it on each PR page.",
+  "description": "List Harvester / Longhorn PRs by the milestone of their upstream issue, and show it on each PR page.",
   "permissions": [
     "storage",
     "alarms"
@@ -22,7 +22,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://github.com/harvester/*"
+        "https://github.com/harvester/*",
+        "https://github.com/longhorn/*"
       ],
       "js": [
         "src/shared/tooltip.js",

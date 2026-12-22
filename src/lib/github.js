@@ -87,7 +87,8 @@ export function restPR(p) {
     number: p.number, title: p.title, url: p.html_url, isDraft: !!p.draft,
     createdAt: p.created_at, updatedAt: p.updated_at, body: p.body || '',
     author: { login: p.user?.login, __typename: p.user?.type === 'Bot' ? 'Bot' : 'User' },
-    repository: { nameWithOwner: repoOf(p) },
+    // Only the pulls endpoint has the repo; search items don't (unknown → bare #N stays in the PR's repo).
+    repository: { nameWithOwner: repoOf(p), ...(p.base?.repo && { hasIssuesEnabled: p.base.repo.has_issues }) },
     milestone: p.milestone ? { title: p.milestone.title } : null,
     closingIssuesReferences: { nodes: [] },
   };

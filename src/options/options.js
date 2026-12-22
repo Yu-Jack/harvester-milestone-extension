@@ -1,13 +1,16 @@
-// Options page: default reviewer, team, token, text sizes.
+// Options page: orgs, default reviewer, teams, token, text sizes.
 
+import { ORGS, ORG_IDS } from '../lib/config.js';
 import { getSettings, saveSettings } from '../shared/storage.js';
 
 const $ = id => document.getElementById(id);
 
-/** Accepts "org/slug", "@org/slug" or a team URL (https://github.com/orgs/org/teams/slug). */
-function parseTeam(value) {
-  const team = value.trim().replace(/^@/, '').replace(/^https:\/\/github\.com\/orgs\/([^/]+)\/teams\/([^/]+).*/, '$1/$2');
-  return !team || /^[\w.-]+\/[\w.-]+$/.test(team) ? team : null;
+/** Accepts "slug", "org/slug", "@org/slug" or a team URL; must be a team of `org`. '' = none, null = invalid. */
+function parseTeam(value, org) {
+  let team = value.trim().replace(/^@/, '').replace(/^https:\/\/github\.com\/orgs\/([^/]+)\/teams\/([^/]+).*/, '$1/$2');
+  if (team && !team.includes('/')) team = `${org}/${team}`;
+  if (!team) return '';
+  return /^[\w.-]+\/[\w.-]+$/.test(team) && team.split('/')[0].toLowerCase() === org ? team : null;
 }
 
 function flash(text) {
@@ -15,11 +18,15 @@ function flash(text) {
   setTimeout(() => ($('status').textContent = ''), 1500);
 }
 
-const { token, defaultReviewer, team, popupScale, pageScale } =
-  await getSettings(['token', 'defaultReviewer', 'team', 'popupScale', 'pageScale']);
+const { token, defaultReviewer, orgs, teams, popupScale, pageScale } =
+  await getSettings(['token', 'defaultReviewer', 'orgs', 'teams', 'popupScale', 'pageScale']);
 $('token').value = token;
 $('defaultReviewer').value = defaultReviewer;
-$('team').value = team;
+$('orgs').innerHTML = ORG_IDS.map(o =>
+  `<label><input type="checkbox" value="${o}" ${orgs.includes(o) ? 'checked' : ''}> ${ORGS[o].label}</label>`).join('');
+$('teams').innerHTML = ORG_IDS.map(o =>
+  `<div class="team-row"><span>${ORGS[o].label}</span><input data-org="${o}" placeholder="${o}/dev" spellcheck="false" autocomplete="off"></div>`).join('');
+for (const input of document.querySelectorAll('#teams input')) input.value = teams[input.dataset.org] || '';
 
 // Text size sliders (percent in the UI, factor in storage). Saved right away, like the popup's own toggles.
 for (const [id, value] of [['popupScale', popupScale], ['pageScale', pageScale]]) {
@@ -35,11 +42,19 @@ for (const [id, value] of [['popupScale', popupScale], ['pageScale', pageScale]]
 
 $('save').onclick = async () => {
   const reviewer = $('defaultReviewer').value.trim().replace(/^@/, '');
-  const teamValue = parseTeam($('team').value);
-  if (teamValue === null) return ($('status').textContent = 'Team must look like org/team-slug');
-  $('team').value = teamValue;
+  const pickedOrgs = [...document.querySelectorAll('#orgs input:checked')].map(i => i.value);
+  if (!pickedOrgs.length) return ($('status').textContent = 'Pick at least one org');
+  const newTeams = {};
+  for (const input of document.querySelectorAll('#teams input')) {
+    const org = input.dataset.org;
+    const t = parseTeam(input.value, org);
+    if (t === null) return ($('status').textContent = `${ORGS[org].label} team must look like ${org}/team-slug`);
+    input.value = t;
+    if (t) newTeams[org] = t;
+  }
   await saveSettings({
-    team: teamValue,
+    orgs: pickedOrgs,
+    teams: newTeams,
     token: $('token').value.trim(),
     defaultReviewer: reviewer,
     ...(reviewer && { reviewer }), // also fill the popup's Reviewer box

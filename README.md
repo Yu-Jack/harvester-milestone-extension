@@ -1,18 +1,26 @@
 # Harvester Upstream Milestone (Chrome extension)
 
+Harvester and Longhorn: pick one or both orgs in Options. Both keep their issues and milestones in one main repo
+(`harvester/harvester`, `longhorn/longhorn`); PRs in the other repos point at those issues.
+
 Install: chrome://extensions → Developer mode → Load unpacked → pick this folder.
 No token needed (public repos, unauthenticated REST API: 60 requests/hour, issue lookups cached 30 min).
 If you hit the limit, add a token on the Options page — a fine-grained PAT with Public repositories (read-only) is enough.
 
 - Popup: enter milestone (e.g. v1.10.0) + optional reviewer → PRs grouped by the milestone of their upstream issue.
+  With both orgs: a milestone picker per org in the header (versions differ: Harvester v1.10.0 vs Longhorn v1.14.0),
+  and the results in a tab per org (PR count, `● N` waiting on you); the last tab is remembered. The searches still take one query each (`org:harvester org:longhorn …` is OR'ed by GitHub).
   Order: target, other milestones (newest version first, then Planning etc.), "No milestone yet" last.
   Draft PRs are excluded. With a reviewer: `user-review-requested:<name>` + `reviewed-by:<name>`.
 - PR page: badge at the end of the "X wants to merge … into …" line, e.g. `⬆ Upstream #12118 · v1.11.0`
   (green = matches the target milestone, gray = another milestone, yellow = no milestone / no issue).
 
-Upstream issue lookup: linked issues (closingIssuesReferences) → refs in the "Related Issue" section → any ref in the body.
-Only `harvester/*` issues count; the first non-[EPIC] issue is the primary one.
-- Issue page: a line above the issue body lists PRs whose body references this issue (search `org:harvester is:pr <N> in:body`),
+Upstream issue lookup: linked issues (closingIssuesReferences) → refs in the issue section → any ref in the body.
+Issue section by template: "Related Issue(s)" (Harvester), "Which issue(s) this PR fixes" and "### Issue" (Longhorn).
+Only issues in the PR's own org count; the first non-[EPIC] issue is the primary one. A bare `#N` in the issue section
+of a repo with issues turned off (most sub-repos) means the main repo's issue; elsewhere, or as `PR #N`, it stays in
+the PR's repo. Bare `#N` in bot PRs (release notes) are ignored.
+- Issue page: a line above the issue body lists PRs whose body references this issue (search `org:<org> is:pr <N> in:body`),
   e.g. `⬇ PRs #12543 #12539 +1 mention` (green open, gray draft, purple merged, red closed).
   Listed = the issue is in the PR's Related Issue section (or anywhere in the body if it has none); PRs that only mention it in
   other text go into "+N mentions" (hover for the list). Uses the search quota, not the 60/hour core quota.
@@ -27,7 +35,7 @@ Only `harvester/*` issues count; the first non-[EPIC] issue is the primary one.
   latest review request to you (or the team) and the author's latest review / comment. Requested again after it →
   `↻ Re-review`; author wrote after it → `💬 Author replied`; neither → `💬 Commented`. New pushes alone don't
   count. Not applied to your own PRs. Without a token, comment-only reviews don't count.
-- Team requests: set a team (e.g. `harvester/dev`) in Options, then tick "Include dev team requests" in the popup to
+- Team requests: set a team per org (e.g. `harvester/dev`, `longhorn/dev`) in Options, then tick "Include dev team requests" in the popup to
   also list PRs whose review is requested from that team. They get a `👥 dev` tag and sort after personal requests.
   Requires a token with the `read:org` scope (GitHub search silently ignores teams it can't see); without a token
   the option is grayed out.
@@ -46,7 +54,7 @@ Only `harvester/*` issues count; the first non-[EPIC] issue is the primary one.
 manifest.json
 src/
   lib/          GitHub data layer (ES modules, no DOM)
-    config.js       org name, cache TTL
+    config.js       orgs (main repos), cache TTL, concurrency, background refresh interval
     github.js       gql / rest helpers, rate-limit errors
     refs.js         find issue refs in a PR body
     upstream.js     PR -> upstream issue + milestone

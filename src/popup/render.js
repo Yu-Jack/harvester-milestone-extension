@@ -1,6 +1,6 @@
 // HTML for the PR list.
 
-import { esc, groupPRs } from '../lib/index.js';
+import { esc, groupPRs, orgLabel } from '../lib/index.js';
 import { myReviewChips, reReviewChip, reviewersChip, shortRepo, teamChip, upstreamChip } from './chips.js';
 
 const ago = iso => {
@@ -44,26 +44,40 @@ export function listHTML(prs, ctx) {
     `<div class="sep">No milestone</div>` + group(g.none, ctx);
 }
 
-/** "35 PRs · 37 bot hidden · updated 15:37 (auto) · API 27/60" */
-export function metaLine(last, shownCount) {
-  const hidden = last.prs.length - shownCount;
+/** "35 PRs · 37 bot hidden · updated 15:37 (auto) · API 27/60" — for the shown tab with several orgs. */
+export function metaLine(last, shown, hidden) {
   const r = last.rate;
   return [
-    `${shownCount} PRs`, hidden && `${hidden} bot hidden`, `updated ${hhmm(last.at)}${last.auto ? ' (auto)' : ''}`,
+    `${shown.length} PRs`, hidden && `${hidden} bot hidden`, `updated ${hhmm(last.at)}${last.auto ? ' (auto)' : ''}`,
     r?.remaining != null && `API ${r.remaining}/${r.limit}`,
   ].filter(Boolean).join(' · ');
 }
 
-const who = (reviewer, team) => [reviewer ? `<b>${esc(reviewer)}</b>` : (team ? '' : 'all PRs'), team && `<b>${esc(team)}</b> team`]
-  .filter(Boolean).join(' + ');
+const orgNames = orgs => orgs.map(orgLabel).join(' + ');
+const teamNames = teams => teams.length ? `${teams.map(t => `<b>${esc(t)}</b>`).join(', ')} team${teams.length > 1 ? 's' : ''}` : '';
+const who = (reviewer, teams, orgs) =>
+  [reviewer ? `<b>${esc(reviewer)}</b>` : (teams.length ? '' : 'all PRs'), teamNames(teams)].filter(Boolean).join(' + ') +
+  ` in ${orgNames(orgs)}`;
+const sameSet = (a, b) => a.map(x => x.toLowerCase()).sort().join() === b.map(x => x.toLowerCase()).sort().join();
 
-/** Hint when the shown result is for a different reviewer / team than currently selected. */
-export function staleHint(last, reviewer, team) {
-  if (reviewer === last.reviewer && team === (last.team || '')) return '';
-  return `<div class="hint">Showing ${who(last.reviewer, last.team)}. Press <b>Fetch</b> to load ${who(reviewer, team)}.</div>`;
+/** Hint when the shown result is for a different reviewer / teams / orgs than currently selected. */
+export function staleHint(last, reviewer, teams, orgs) {
+  if (reviewer === last.reviewer && sameSet(teams, last.teams) && sameSet(orgs, last.orgs)) return '';
+  return `<div class="hint">Showing ${who(last.reviewer, last.teams, last.orgs)}. Press <b>Fetch</b> to load ${who(reviewer, teams, orgs)}.</div>`;
 }
 
-export const loadingHTML = (org, reviewer, team) =>
-  `<div class="msg">Loading open PRs in ${org}${reviewer ? ` for <b>${esc(reviewer)}</b>` : ''}${team ? ` + <b>${esc(team)}</b> team` : ''}…</div>`;
+/** Org tabs (only with several orgs): "Harvester 113 · 1 waiting" | "Longhorn 32". */
+export function orgTabsHTML(orgs, active, prsOf) {
+  return orgs.map(org => {
+    const prs = prsOf(org);
+    const waiting = prs.filter(p => p.myReview?.tier === 0).length;
+    return `<button type="button" class="org-tab${org === active ? ' on' : ''}" data-org="${esc(org)}" role="tab" aria-selected="${org === active}">
+      ${esc(orgLabel(org))}<span class="count">${prs.length}</span>${waiting ? `<span class="waiting" title="${waiting} waiting on you">● ${waiting}</span>` : ''}
+    </button>`;
+  }).join('');
+}
+
+export const loadingHTML = (orgs, reviewer, teams) =>
+  `<div class="msg">Loading open PRs in ${orgNames(orgs)}${reviewer ? ` for <b>${esc(reviewer)}</b>` : ''}${teams.length ? ` + ${teamNames(teams)}` : ''}…</div>`;
 export const emptyHTML = '<div class="msg">Pick a milestone, optionally a reviewer, then press <b>Fetch</b>.</div>';
 export const errorHTML = message => `<div class="msg err">${esc(message)}</div>`;

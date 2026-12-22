@@ -5,6 +5,11 @@
   label { display: block; font-weight: 600; margin: 16px 0 6px; }
   input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #d0d7de; border-radius: 6px; font: inherit; }
   button { margin-top: 16px; padding: 6px 14px; border-radius: 6px; border: 1px solid #1f883d; background: #1f883d; color: #fff; font-weight: 600; cursor: pointer; }
+  .orgs { display: flex; gap: 18px; }
+  .orgs label, .team-row { display: flex; align-items: center; gap: 6px; font-weight: 400; margin: 0; }
+  .orgs input { width: auto; }
+  .team-row { margin-bottom: 6px; }
+  .team-row span { flex: 0 0 80px; color: #59636e; }
   .hint { color: #59636e; font-size: 12px; margin-top: 4px; }
   #status { margin-left: 10px; color: #1a7f37; }
   .scale { display: flex; align-items: center; gap: 10px; }
@@ -14,20 +19,23 @@
 </style></head>
 <body>
   <h2>Harvester Upstream Milestone</h2>
+  <label>Orgs</label>
+  <div id="orgs" class="orgs"></div>
+  <div class="hint">With several, the popup has a milestone picker per org, and shows the results in a tab per org.</div>
   <label for="defaultReviewer">Default reviewer (optional)</label>
   <input id="defaultReviewer" placeholder="your GitHub username" spellcheck="false" autocomplete="off">
   <div class="hint">Filled into the popup's Reviewer box. You can also set it from the popup with “☆ save as default”.</div>
-  <label for="team">Team (optional)</label>
-  <input id="team" placeholder="harvester/dev" spellcheck="false" autocomplete="off">
+  <label>Teams (optional)</label>
+  <div id="teams"></div>
   <div class="hint">
-    Lets the popup also list PRs whose review is requested from this team (org/team-slug).
+    One per org (org/team-slug, or just the slug). Lets the popup also list PRs whose review is requested from these teams.
     <b>Requires a token with the <code>read:org</code> scope</b> (classic token): GitHub hides org teams otherwise,
     so without such a token the option stays disabled in the popup.
   </div>
   <label for="token">GitHub token (optional)</label>
   <input id="token" type="password" placeholder="github_pat_… or ghp_…" autocomplete="off">
   <div class="hint">
-    Not needed: harvester repos are public, so the extension works without a token at GitHub's
+    Not needed: Harvester and Longhorn repos are public, so the extension works without a token at GitHub's
     unauthenticated limit of 60 requests/hour (issue lookups are cached for 30 minutes).
     Add one only if you hit that limit: GitHub → Settings → Developer settings → Fine-grained tokens → Repository access <b>Public repositories</b>, add <b>no permissions</b>. Leave empty to go back to no token.
     You can also paste the output of <code>gh auth token</code>. It is stored only in this browser (chrome.storage.local).

@@ -1,17 +1,18 @@
 // Small labels ("chips") on each PR row.
 
-import { MAIN_REPO, ORG, esc, normMs } from '../lib/index.js';
+import { esc, mainRepoOf, normMs, orgLabel, orgOf } from '../lib/index.js';
 
-export const shortRepo = repo => repo.replace(`${ORG}/`, '');
+/** "longhorn/longhorn-ui" → "longhorn-ui" (the org is shown by the section the PR is in). */
+export const shortRepo = repo => repo.split('/')[1];
 const chip = (cls, text, tip) => `<span class="chip ${cls}" title="${esc(tip)}">${text}</span>`;
 
 /** "⬆ #12088 · v1.10.0" — green when it's the target milestone, yellow without a milestone. */
 export function upstreamChip(pr, target) {
   const up = pr.upstream;
-  if (!up) return chip('warn', 'No upstream issue', 'No harvester issue in linked issues or the PR body');
+  if (!up) return chip('warn', 'No upstream issue', `No ${orgLabel(orgOf(pr.repository.nameWithOwner))} issue in linked issues or the PR body`);
   const ms = pr.upstreamMilestone;
   const cls = !ms ? 'warn' : normMs(ms) === normMs(target) ? 'ok' : 'other';
-  const repo = up.repository.nameWithOwner === MAIN_REPO ? '' : shortRepo(up.repository.nameWithOwner);
+  const repo = up.repository.nameWithOwner === mainRepoOf(up.repository.nameWithOwner) ? '' : shortRepo(up.repository.nameWithOwner);
   return `<a class="chip ${cls}" href="${esc(up.url)}" target="_blank" title="${esc(up.title)}">⬆ ${esc(repo)}#${up.number} · ${esc(ms || 'No milestone yet')}</a>`;
 }
 

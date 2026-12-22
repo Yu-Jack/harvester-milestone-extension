@@ -1,6 +1,5 @@
 // Issue → PRs that reference it (for the issue-page badge).
 
-import { ORG } from './config.js';
 import { gql, rest, restSearchPR } from './github.js';
 import { namesIssue, referencesIssue } from './refs.js';
 import { refKey } from './util.js';
@@ -12,7 +11,7 @@ async function searchBodies(token, q) {
   const data = await gql(token, `
     query($q: String!) {
       search(type: ISSUE, query: $q, first: 100) {
-        nodes { ... on PullRequest { number title url state isDraft body repository { nameWithOwner } author { login } } }
+        nodes { ... on PullRequest { number title url state isDraft body repository { nameWithOwner hasIssuesEnabled } author { login __typename } } }
       }
     }`, { q });
   return data.search.nodes.filter(n => n?.number)
@@ -26,7 +25,7 @@ async function searchBodies(token, q) {
  */
 export async function getIssuePRs(token, owner, name, number) {
   const issueKey = refKey(`${owner}/${name}`, number);
-  const prs = await searchBodies(token, `org:${ORG} is:pr ${number} in:body`);
+  const prs = await searchBodies(token, `org:${owner} is:pr ${number} in:body`);
   const all = prs
     .filter(p => referencesIssue(p, issueKey)) // drop hits where the number is just some other number
     .map(p => { const fix = namesIssue(p, issueKey); const { body, ...rest } = p; return { ...rest, fix }; })

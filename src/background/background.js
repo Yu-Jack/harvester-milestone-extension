@@ -19,7 +19,8 @@ const HANDLERS = {
 };
 
 async function handle(msg) {
-  const { token, target } = await getSettings(['token', 'target']);
+  const { token, targets } = await getSettings(['token', 'targets']);
+  const target = targets[msg.owner.toLowerCase()] || '';
   const key = `${msg.type}:${msg.owner}/${msg.repo}#${msg.number}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL && !msg.force) return { pr: hit.pr, target };
@@ -48,19 +49,19 @@ chrome.alarms.get(ALARM).then(a => {
 });
 
 /**
- * Re-fetch what the popup last showed (same reviewer / team). Skipped without a token (REST: 60/hour)
+ * Re-fetch what the popup last showed (same orgs / reviewer / teams). Skipped without a token (REST: 60/hour)
  * or when there's nothing to refresh yet.
  */
 async function autoFetch() {
   const { token, last } = await getSettings(['token', 'last']);
   if (!token || !last) return;
-  const { reviewer, team } = last;
+  const { reviewer, orgs, teams } = last;
   try {
-    const prs = await listPRs(token, { reviewer, team });
+    const prs = await listPRs(token, { orgs, reviewer, teams });
     // The popup may have fetched something else meanwhile; don't overwrite a newer result.
     const { last: now } = await getSettings(['last']);
     if (now && now.at > last.at) return;
-    await saveSettings({ last: { prs, reviewer, team, at: new Date().toISOString(), rate: { ...rate }, auto: true } });
+    await saveSettings({ last: { prs, reviewer, orgs, teams, at: new Date().toISOString(), rate: { ...rate }, auto: true } });
   } catch (e) {
     console.warn('auto fetch failed:', e.message); // keep the previous result; the next alarm retries
   }

@@ -1,36 +1,62 @@
 // Popup entry point: wires the controls, fetches PRs on demand, renders the grouped list.
 
-import { AUTO_FETCH_MINUTES, ORG, listPRs, rate } from '../lib/index.js';
-import { loadIssueCache, saveIssueCache, saveSettings } from '../shared/storage.js';
-import { refreshMilestoneOptions, setupMilestonePicker, setupReviewerPicker } from './pickers.js';
-import { emptyHTML, errorHTML, listHTML, loadingHTML, metaLine, staleHint } from './render.js';
-import { $, activeTeam, state, typedReviewer, visiblePRs } from './state.js';
+import { AUTO_FETCH_MINUTES, listPRs, mainRepoOf, orgOf, rate } from '../lib/index.js';
+import { loadIssueCache, saveIssueCache, saveSettings, upgradeLast } from '../shared/storage.js';
+import { refreshMilestoneOptions, setupMilestonePickers, setupReviewerPicker } from './pickers.js';
+import { emptyHTML, errorHTML, listHTML, loadingHTML, metaLine, orgTabsHTML, staleHint } from './render.js';
+import { $, activeTeams, configuredTeams, prOrg, state, typedReviewer, visiblePRs } from './state.js';
 
 const out = $('out');
 const MILESTONES_TTL = 6 * 3600 * 1000;
 
+/** The shown tab's PRs, grouped by that org's target milestone (with one org: all of them, no tabs). */
 function listWithMeta() {
-  const shown = visiblePRs();
-  $('meta').textContent = metaLine(state.last, shown.length);
-  return listHTML(shown, { target: state.target, team: state.last.team });
+  const multi = state.orgs.length > 1;
+  const org = state.orgTab;
+  const inTab = p => !multi || prOrg(p) === org;
+  const shown = visiblePRs().filter(inTab);
+  const hidden = state.last.prs.filter(inTab).length - shown.length;
+  $('meta').textContent = metaLine(state.last, shown, hidden);
+  paintOrgTabs();
+  const team = state.last.teams.find(t => orgOf(t) === org);
+  return listHTML(shown, { target: state.targets[org] || '', team });
 }
+
+function paintOrgTabs() {
+  const tabs = $('orgTabs');
+  tabs.hidden = state.orgs.length < 2;
+  if (tabs.hidden) return;
+  tabs.innerHTML = orgTabsHTML(state.orgs, state.orgTab, org => visiblePRs().filter(p => prOrg(p) === org));
+}
+
+$('orgTabs').onclick = async e => {
+  const tab = e.target.closest('.org-tab');
+  if (!tab || tab.dataset.org === state.orgTab) return;
+  state.orgTab = tab.dataset.org;
+  await saveSettings({ orgTab: state.orgTab });
+  render();
+  window.scrollTo(0, 0);
+};
 
 function render() {
   if (state.busy) return;
   if (!state.last) {
     $('meta').textContent = '';
+    $('orgTabs').hidden = true;
     out.innerHTML = emptyHTML;
     return;
   }
-  out.innerHTML = staleHint(state.last, typedReviewer(), activeTeam()) + listWithMeta();
+  out.innerHTML = staleHint(state.last, typedReviewer(), activeTeams(), state.orgs) + listWithMeta();
 }
 
 // ---------- team toggle: hidden without a team; grayed out without a token (needs read:org) ----------
 
 function paintTeamToggle() {
-  const { team, token, withTeam } = state;
-  const slug = team.split('/')[1] || team;
-  $('teamWrap').hidden = !team;
+  const { token, withTeam } = state;
+  const teams = configuredTeams();
+  const slug = [...new Set(teams.map(t => t.split('/')[1] || t))].join(' / ');
+  const team = teams.join(', ');
+  $('teamWrap').hidden = !teams.length;
   $('teamWrap').classList.toggle('disabled', !token);
   $('withTeam').disabled = !token;
   $('withTeam').checked = !!token && withTeam;
@@ -45,7 +71,8 @@ function paintTeamToggle() {
 async function fetchPRs() {
   if (state.busy) return;
   const reviewer = typedReviewer();
-  const team = activeTeam();
+  const { orgs } = state;
+  const teams = activeTeams();
   $('reviewer').value = reviewer;
   if (reviewer) state.recentReviewers = [reviewer, ...state.recentReviewers.filter(n => n.toLowerCase() !== reviewer.toLowerCase())].slice(0, 8);
   state.reviewer = reviewer;
@@ -54,11 +81,11 @@ async function fetchPRs() {
 
   state.busy = true;
   $('refresh').classList.add('spin');
-  out.innerHTML = loadingHTML(ORG, reviewer, team);
+  out.innerHTML = loadingHTML(orgs, reviewer, teams);
   const issueCache = await loadIssueCache();
   try {
-    const prs = await listPRs(state.token, { reviewer, team, cache: issueCache });
-    state.last = { prs, reviewer, team, at: new Date().toISOString(), rate: { ...rate } };
+    const prs = await listPRs(state.token, { orgs, reviewer, teams, cache: issueCache });
+    state.last = { prs, reviewer, orgs, teams, at: new Date().toISOString(), rate: { ...rate } };
     await saveSettings({ last: state.last });
     refreshMilestoneOptions();
     state.busy = false;
@@ -73,15 +100,21 @@ async function fetchPRs() {
   }
 }
 
+/** Open milestones of each enabled org's main repo (one request per org, cached MILESTONES_TTL). */
 async function loadOpenMilestones() {
-  try {
-    const res = await fetch(`https://api.github.com/repos/${ORG}/harvester/milestones?state=open&per_page=100`,
-      { headers: state.token ? { Authorization: `Bearer ${state.token}` } : {} });
-    if (!res.ok) return;
-    state.openMilestones = (await res.json()).map(m => m.title);
-    await saveSettings({ msCache: { at: Date.now(), titles: state.openMilestones } });
-    refreshMilestoneOptions();
-  } catch { /* fall back to milestones seen in the PR data */ }
+  const stale = state.orgs.filter(o => !state.msCache[o] || Date.now() - state.msCache[o].at > MILESTONES_TTL);
+  await Promise.all(stale.map(async org => {
+    try {
+      const res = await fetch(`https://api.github.com/repos/${mainRepoOf(org)}/milestones?state=open&per_page=100`,
+        { headers: state.token ? { Authorization: `Bearer ${state.token}` } : {} });
+      if (!res.ok) return;
+      state.openMilestones[org] = (await res.json()).map(m => m.title);
+      state.msCache = { ...state.msCache, [org]: { at: Date.now(), titles: state.openMilestones[org] } };
+    } catch { /* fall back to milestones seen in the PR data */ }
+  }));
+  if (!stale.length) return;
+  await saveSettings({ msCache: state.msCache });
+  refreshMilestoneOptions();
 }
 
 // ---------- wiring ----------
@@ -96,15 +129,15 @@ $('hideBots').onchange = async () => { await saveSettings({ hideBots: $('hideBot
 $('withTeam').onchange = async () => { state.withTeam = $('withTeam').checked; await saveSettings({ withTeam: state.withTeam }); render(); };
 $('refresh').onclick = fetchPRs; // fetch only on an explicit action: this button or Enter in the reviewer box
 
-setupMilestonePicker(render);
+setupMilestonePickers(render);
 const reviewerPicker = setupReviewerPicker({ onInput: render, onSubmit: fetchPRs });
 paintTeamToggle();
 refreshMilestoneOptions();
-if (!state.msCache || Date.now() - state.msCache.at > MILESTONES_TTL) loadOpenMilestones();
+loadOpenMilestones();
 
 // A background refresh landed (see background.js): show it, and flash the "updated" line once.
 chrome.storage.onChanged.addListener((ch, area) => {
-  const next = ch.last?.newValue;
+  const next = upgradeLast(ch.last?.newValue);
   if (area !== 'local' || !next || state.busy || next.at === state.last?.at) return;
   state.last = next;
   refreshMilestoneOptions();
@@ -115,7 +148,7 @@ chrome.storage.onChanged.addListener((ch, area) => {
   meta.classList.add('flash');
 });
 $('meta').title = state.token
-  ? `Refreshed in the background every ${AUTO_FETCH_MINUTES} minutes (same reviewer / team). Fetch updates it now.`
+  ? `Refreshed in the background every ${AUTO_FETCH_MINUTES} minutes (same orgs / reviewer / teams). Fetch updates it now.`
   : 'Add a token in Options to refresh in the background.';
 
 window.addEventListener('unhandledrejection', e => { out.innerHTML = errorHTML(e.reason?.message || e.reason); });

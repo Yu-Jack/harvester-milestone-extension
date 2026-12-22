@@ -1,8 +1,8 @@
-// Content script entry: on harvester PR / issue pages, ask the background worker and render the badge.
+// Content script entry: on Harvester / Longhorn PR / issue pages, ask the background worker and render the badge.
 // Loaded after tooltip.js, anchors.js and badges.js (see manifest.json); they share window.HUM.
 (() => {
   const { prHost, issueHost, prBadge, issueBadge } = window.HUM;
-  const PAGE_RE = /^\/(harvester)\/([^/]+)\/(pull|issues)\/(\d+)/;
+  const PAGE_RE = /^\/(harvester|longhorn)\/([^/]+)\/(pull|issues)\/(\d+)/i;
 
   window.humTooltip({ scope: '.hum-host', prefix: 'hum' });
 
@@ -13,7 +13,7 @@
     const m = location.pathname.match(PAGE_RE);
     if (!m) return null;
     const kind = m[3] === 'pull' ? 'pr' : 'issue';
-    return { key: `${kind}:${m[1]}/${m[2]}#${m[4]}`, kind, owner: m[1], repo: m[2], number: +m[4] };
+    return { key: `${kind}:${m[1]}/${m[2]}#${m[4]}`, kind, owner: m[1].toLowerCase(), repo: m[2], number: +m[4] };
   }
 
   function paint() {
@@ -61,7 +61,10 @@
   // Re-color the PR badge when the target milestone changes in the popup.
   chrome.storage.onChanged.addListener(ch => {
     if (ch.pageScale) setScale(ch.pageScale.newValue);
-    if (ch.target && result?.pr && page?.kind === 'pr') { result = { ...result, target: ch.target.newValue }; paint(); }
+    if (ch.targets && result?.pr && page?.kind === 'pr') {
+      result = { ...result, target: ch.targets.newValue?.[page.owner] || '' };
+      paint();
+    }
   });
   check();
 })();

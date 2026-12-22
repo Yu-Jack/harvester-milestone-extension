@@ -1,6 +1,6 @@
 // Listing PRs to review, and loading a single PR.
 
-import { ORG } from './config.js';
+import { orgOf } from './config.js';
 import { gql, rest, restPR } from './github.js';
 import { markReviews, summarizeReviewers } from './reviews.js';
 import { attachUpstream } from './upstream.js';
@@ -8,7 +8,7 @@ import { attachUpstream } from './upstream.js';
 const PR_FIELDS = `
   number title url isDraft createdAt updatedAt body
   author { login __typename }
-  repository { nameWithOwner }
+  repository { nameWithOwner hasIssuesEnabled }
   milestone { title }
   closingIssuesReferences(first: 10) {
     nodes { number title url state repository { nameWithOwner } milestone { title } }
@@ -26,10 +26,6 @@ const PR_FIELDS = `
 `;
 
 const RAW_REVIEW_FIELDS = ['reviews', 'comments', 'latestOpinionatedReviews', 'timelineItems', 'reviewRequests', 'headRefOid'];
-
-export function isBot(pr) {
-  return pr.author?.__typename === 'Bot' || /\[bot\]$|^renovate|^dependabot/i.test(pr.author?.login || '');
-}
 
 const SEARCH_PAGE = 100; // GitHub's max; pages only carry ids, so they stay fast
 const DETAIL_BATCH = 25; // PRs per nodes(ids:) query with the full PR_FIELDS
@@ -100,16 +96,19 @@ async function assertTeamVisible(token, team) {
   if (!seen) throw new Error(`Can't see the team "${team}". Check the name, and use a token with the read:org scope.`);
 }
 
-/** Search queries by name: requested / reviewed (for a reviewer), team, or all open PRs. */
-function buildQueries(reviewer, team) {
-  const base = `org:${ORG} is:pr is:open draft:false archived:false`;
+/**
+ * Search queries by name: requested / reviewed (for a reviewer), team, or all open PRs. Repeated org: and
+ * team-review-requested: qualifiers are OR'ed by GitHub, so several orgs / teams still take one query each.
+ */
+function buildQueries(reviewer, orgs, teams) {
+  const base = `${orgs.map(o => `org:${o}`).join(' ')} is:pr is:open draft:false archived:false`;
   const q = {};
   if (reviewer) {
     q.requested = `${base} user-review-requested:${reviewer}`;
     q.reviewed = `${base} reviewed-by:${reviewer} -author:${reviewer}`;
   }
-  if (team) q.team = `${base} team-review-requested:${team}`;
-  if (!reviewer && !team) q.all = base;
+  if (teams.length) q.team = `${base} ${teams.map(t => `team-review-requested:${t}`).join(' ')}`;
+  if (!reviewer && !teams.length) q.all = base;
   return q;
 }
 
@@ -122,18 +121,20 @@ function finishReviewData(prs) {
 }
 
 /**
- * Open, non-draft PRs in the org, with upstream issue + milestone and (with a reviewer) review state.
+ * Open, non-draft PRs in the orgs, with upstream issue + milestone and (with a reviewer) review state.
+ * Each PR gets pr.org ("harvester" | "longhorn").
+ * orgs:     ["harvester", "longhorn"] (see ORGS).
  * reviewer: GitHub login; PRs requesting their review or already reviewed by them.
- * team:     "org/slug" — also PRs requesting the team's review (needs read:org). Tagged pr.viaTeam.
+ * teams:    ["org/slug", …] — also PRs requesting these teams' review (needs read:org). Tagged pr.viaTeam.
  * cache:    issue cache used without a token (see upstream.js).
  */
-export async function listPRs(token, { reviewer, team, cache } = {}) {
-  if (team) await assertTeamVisible(token, team);
+export async function listPRs(token, { orgs = ['harvester'], reviewer, teams = [], cache } = {}) {
+  await Promise.all(teams.map(t => assertTeamVisible(token, t)));
   const byUrl = new Map();
   const sets = {};
   // The searches are independent, so run them together; each one's pages stay sequential (cursor), and
   // gql() keeps all requests within GQL_CONCURRENCY. Merged in query order, as when they ran one by one.
-  const queries = Object.entries(buildQueries(reviewer, team));
+  const queries = Object.entries(buildQueries(reviewer, orgs, teams));
   const load = token && prLoader(token);
   const results = await Promise.all(queries.map(([, q]) => token ? searchGql(token, q, load) : searchRest(q)));
   queries.forEach(([name], i) => {
@@ -142,11 +143,12 @@ export async function listPRs(token, { reviewer, team, cache } = {}) {
   });
   const prs = [...byUrl.values()];
   if (reviewer) {
-    await markReviews(token, prs, reviewer, sets, team);
-    // Only the team was asked (not you personally): sorted after personal requests.
-    if (team) for (const pr of prs) pr.viaTeam = sets.team.has(pr.url) && !sets.requested.has(pr.url);
+    await markReviews(token, prs, reviewer, sets, teams);
+    // Only a team was asked (not you personally): sorted after personal requests.
+    if (teams.length) for (const pr of prs) pr.viaTeam = sets.team.has(pr.url) && !sets.requested.has(pr.url);
   }
   finishReviewData(prs);
+  for (const pr of prs) pr.org = orgOf(pr.repository.nameWithOwner);
   return attachUpstream(token, prs, cache);
 }
 
@@ -165,5 +167,6 @@ export async function getPR(token, owner, name, number, { cache } = {}) {
   }
   if (!pr) throw new Error('PR not found');
   finishReviewData([pr]);
+  pr.org = orgOf(pr.repository.nameWithOwner);
   return (await attachUpstream(token, [pr], cache))[0];
 }
