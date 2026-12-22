@@ -21,5 +21,9 @@ export const ISSUE_TTL = 30 * 60 * 1000;
  * small batches with many in flight are what keeps a refresh fast (latency grows with nodes per query).
  */
 export const GQL_CONCURRENCY = 40;
+/** Where this extension is published; its main branch's manifest.json version is the latest release. */
+export const EXTENSION_REPO = 'Yu-Jack/harvester-milestone-extension';
+/** How often the background checks for a newer version. */
+export const UPDATE_CHECK_HOURS = 6;
 /** Background refresh of the popup's last result (with a token only). */
 export const AUTO_FETCH_MINUTES = 20;

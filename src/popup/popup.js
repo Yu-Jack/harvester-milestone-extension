@@ -1,6 +1,6 @@
 // Popup entry point: wires the controls, fetches PRs on demand, renders the grouped list.
 
-import { AUTO_FETCH_MINUTES, listPRs, mainRepoOf, orgOf, rate, warmFrom } from '../lib/index.js';
+import { AUTO_FETCH_MINUTES, EXTENSION_REPO, listPRs, mainRepoOf, newerVersion, orgOf, rate, warmFrom } from '../lib/index.js';
 import { loadIssueCache, saveIssueCache, saveSettings, upgradeLast } from '../shared/storage.js';
 import { refreshMilestoneOptions, setupMilestonePickers, setupReviewerPicker } from './pickers.js';
 import { emptyHTML, errorHTML, listHTML, loadingHTML, metaLine, orgTabsHTML, progressText, staleHint } from './render.js';
@@ -134,6 +134,22 @@ async function loadOpenMilestones() {
   refreshMilestoneOptions();
 }
 
+// ---------- update notice ----------
+
+/** A newer version is on GitHub (checked by background.js): say how to update, with a reload button. */
+function paintUpdateBar() {
+  const current = chrome.runtime.getManifest().version;
+  const newer = newerVersion(state.update, current);
+  const bar = $('updateBar');
+  bar.hidden = !newer;
+  if (!newer) return;
+  bar.innerHTML = `<span><b>v${newer}</b> is available (you have v${current}).
+    Run <code>git pull</code> in the extension folder, then reload.</span>
+    <a href="https://github.com/${EXTENSION_REPO}/commits/main" target="_blank">What's new</a>
+    <button type="button" id="reloadExt" title="Reload the extension from its folder (after git pull)">Reload</button>`;
+  $('reloadExt').onclick = () => chrome.runtime.reload();
+}
+
 // ---------- wiring ----------
 
 if (location.hash === '#tab') document.body.classList.add('tab');
@@ -154,6 +170,7 @@ loadOpenMilestones();
 
 // A background refresh landed (see background.js): show it, and flash the "updated" line once.
 chrome.storage.onChanged.addListener((ch, area) => {
+  if (area === 'local' && ch.update) { state.update = ch.update.newValue; paintUpdateBar(); }
   const next = upgradeLast(ch.last?.newValue);
   if (area !== 'local' || !next || state.busy || next.at === state.last?.at) return;
   state.last = next;
@@ -170,4 +187,5 @@ $('meta').title = !state.autoFetch ? 'Background refresh is off (Options).'
 
 window.addEventListener('unhandledrejection', e => { out.innerHTML = errorHTML(e.reason?.message || e.reason); });
 window.addEventListener('error', e => { out.innerHTML = errorHTML(e.error?.message || e.message); });
+paintUpdateBar();
 render(); // the last result (no request) or the empty state

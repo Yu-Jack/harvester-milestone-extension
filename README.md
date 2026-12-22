@@ -4,6 +4,12 @@ Harvester and Longhorn: pick one or both orgs in Options. Both keep their issues
 (`harvester/harvester`, `longhorn/longhorn`); PRs in the other repos point at those issues.
 
 Install: chrome://extensions → Developer mode → Load unpacked → pick this folder.
+Update: `git pull` in this folder, then Reload (in the popup's update notice, or on chrome://extensions).
+The extension checks every 6 hours whether `manifest.json` on `main` has a newer `version`; if so the toolbar
+icon gets a `↑` badge and the popup says how to update. (Copies pulled before the update check was added don't check: pull once by hand.)
+
+Releasing: bump `version` in `manifest.json` (e.g. 0.1.0 → 0.2.0) in the commit you want users to pull, and push.
+Commits that don't bump it (README, docs) don't notify anyone.
 No token needed (public repos, unauthenticated REST API: 60 requests/hour, issue lookups cached 30 min).
 If you hit the limit, add a token on the Options page — a fine-grained PAT with Public repositories (read-only) is enough.
 

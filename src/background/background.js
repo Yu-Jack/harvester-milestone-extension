@@ -1,7 +1,8 @@
 // Answers the content script's lookups (PR → upstream issue, issue → PRs) with a short in-memory cache,
-// and refreshes the popup's last result in the background every AUTO_FETCH_MINUTES (if on in Options).
+// refreshes the popup's last result in the background every AUTO_FETCH_MINUTES (if on in Options), and checks
+// for a newer version of the extension every UPDATE_CHECK_HOURS.
 
-import { AUTO_FETCH_MINUTES, getIssuePRs, getPR, listPRs, rate } from '../lib/index.js';
+import { AUTO_FETCH_MINUTES, UPDATE_CHECK_HOURS, getIssuePRs, getPR, latestVersion, listPRs, newerVersion, rate } from '../lib/index.js';
 import { getSettings, loadIssueCache, saveIssueCache, saveSettings } from '../shared/storage.js';
 
 const TTL = 5 * 60 * 1000; // per page; the worker is often stopped sooner, which also clears it
@@ -73,4 +74,46 @@ async function autoFetch() {
   }
 }
 
-chrome.alarms.onAlarm.addListener(a => { if (a.name === ALARM) return autoFetch(); });
+// ---------- update check ----------
+// Loaded unpacked, Chrome never updates the extension; tell users when main has a newer manifest version.
+
+const UPDATE_ALARM = 'updateCheck';
+const CURRENT = chrome.runtime.getManifest().version;
+
+/** "↑" on the toolbar icon while a newer version is out. */
+async function paintUpdateBadge() {
+  const { update } = await getSettings(['update']);
+  const newer = newerVersion(update, CURRENT);
+  await chrome.action.setBadgeText({ text: newer ? '↑' : '' });
+  if (newer) {
+    await chrome.action.setBadgeBackgroundColor({ color: '#1f883d' });
+    await chrome.action.setTitle({ title: `Upstream milestone — update available: v${newer}` });
+  } else {
+    await chrome.action.setTitle({ title: 'Upstream milestone' });
+  }
+}
+
+/** Ask GitHub for the latest version (skipped if checked within UPDATE_CHECK_HOURS, unless forced). */
+async function checkForUpdate({ force = false } = {}) {
+  const { token, update } = await getSettings(['token', 'update']);
+  if (!force && update?.checkedAt && Date.now() - update.checkedAt < UPDATE_CHECK_HOURS * 3600 * 1000) return;
+  try {
+    await saveSettings({ update: { latest: await latestVersion(token), checkedAt: Date.now() } });
+  } catch (e) {
+    console.warn('update check failed:', e.message); // offline / rate limited: the next alarm retries
+  }
+  await paintUpdateBadge();
+}
+
+chrome.alarms.get(UPDATE_ALARM).then(a => {
+  if (!a) chrome.alarms.create(UPDATE_ALARM, { periodInMinutes: UPDATE_CHECK_HOURS * 60 });
+});
+// Installed or reloaded (e.g. after git pull): check right away, so a stale badge goes away.
+chrome.runtime.onInstalled.addListener(() => checkForUpdate({ force: true }));
+paintUpdateBadge();
+checkForUpdate();
+
+chrome.alarms.onAlarm.addListener(a => {
+  if (a.name === ALARM) return autoFetch();
+  if (a.name === UPDATE_ALARM) return checkForUpdate({ force: true });
+});
