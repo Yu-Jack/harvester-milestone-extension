@@ -15,6 +15,8 @@
   .scale { display: flex; align-items: center; gap: 10px; }
   .scale input { flex: 1; padding: 0; }
   .scale output { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+  .check { display: flex; align-items: center; gap: 6px; font-weight: 400; }
+  .check input { width: auto; margin: 0; }
   .scale button { margin: 0; padding: 2px 8px; background: #f6f8fa; color: #1f2328; border-color: #d0d7de; font-weight: 400; }
 </style></head>
 <body>
@@ -39,6 +41,12 @@
     unauthenticated limit of 60 requests/hour (issue lookups are cached for 30 minutes).
     Add one only if you hit that limit: GitHub → Settings → Developer settings → Fine-grained tokens → Repository access <b>Public repositories</b>, add <b>no permissions</b>. Leave empty to go back to no token.
     You can also paste the output of <code>gh auth token</code>. It is stored only in this browser (chrome.storage.local).
+  </div>
+  <label>Background refresh</label>
+  <label class="check"><input id="autoFetch" type="checkbox"> <span id="autoFetchText"></span></label>
+  <div class="hint">
+    Re-fetches what the popup last showed (same orgs / reviewer / teams), so it's up to date when you open it.
+    Needs a token (about 40–60 GraphQL points per refresh, out of 5000/hour). Saved right away.
   </div>
   <label for="popupScale">Popup text size</label>
   <div class="scale"><input id="popupScale" type="range" min="80" max="150" step="5"><output></output><button type="button" data-reset>Reset</button></div>

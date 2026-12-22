@@ -14,6 +14,7 @@ export const DEFAULTS = {
   teams: {},              // team for team requests, per org: { harvester: "harvester/dev" }
   withTeam: false,
   hideBots: true,
+  autoFetch: true,        // refresh the popup's last result in the background (token only)
   last: null,             // last fetch: { prs, reviewer, orgs, teams, at, rate, auto? }
   msCache: {},            // open milestones per org: { harvester: { at, titles } }
   popupScale: 1,          // text size in the popup (1 = 100%)

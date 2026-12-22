@@ -147,8 +147,8 @@ chrome.storage.onChanged.addListener((ch, area) => {
   void meta.offsetWidth; // restart the animation
   meta.classList.add('flash');
 });
-$('meta').title = state.token
-  ? `Refreshed in the background every ${AUTO_FETCH_MINUTES} minutes (same orgs / reviewer / teams). Fetch updates it now.`
+$('meta').title = !state.autoFetch ? 'Background refresh is off (Options).'
+  : state.token ? `Refreshed in the background every ${AUTO_FETCH_MINUTES} minutes (same orgs / reviewer / teams). Fetch updates it now.`
   : 'Add a token in Options to refresh in the background.';
 
 window.addEventListener('unhandledrejection', e => { out.innerHTML = errorHTML(e.reason?.message || e.reason); });

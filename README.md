@@ -45,6 +45,8 @@ the PR's repo. Bare `#N` in bot PRs (release notes) are ignored.
   Hover for names, e.g. `✓ alice (stale)` for a dismissed approval.
   Hidden when nobody reviewed yet, and without a token (needs GraphQL review data). Within each tier, PRs others
   already reviewed sort after the unreviewed ones: personal → personal reviewed → team → team reviewed.
+- Background refresh (Options, on by default, token only): re-fetches the popup's last result every 20 minutes;
+  turning it off removes the alarm.
 - Text size (Options): two sliders, 80–150%, for the popup (fonts and width; next time it opens) and for the badges
   on GitHub pages (applied to open tabs right away). Every font size is `calc(Npx * var(--fs))`, so ratios stay.
 

@@ -1,6 +1,6 @@
-// Options page: orgs, default reviewer, teams, token, text sizes.
+// Options page: orgs, default reviewer, teams, token, background refresh, text sizes.
 
-import { ORGS, ORG_IDS } from '../lib/config.js';
+import { AUTO_FETCH_MINUTES, ORGS, ORG_IDS } from '../lib/config.js';
 import { getSettings, saveSettings } from '../shared/storage.js';
 
 const $ = id => document.getElementById(id);
@@ -18,8 +18,8 @@ function flash(text) {
   setTimeout(() => ($('status').textContent = ''), 1500);
 }
 
-const { token, defaultReviewer, orgs, teams, popupScale, pageScale } =
-  await getSettings(['token', 'defaultReviewer', 'orgs', 'teams', 'popupScale', 'pageScale']);
+const { token, defaultReviewer, orgs, teams, popupScale, pageScale, autoFetch } =
+  await getSettings(['token', 'defaultReviewer', 'orgs', 'teams', 'popupScale', 'pageScale', 'autoFetch']);
 $('token').value = token;
 $('defaultReviewer').value = defaultReviewer;
 $('orgs').innerHTML = ORG_IDS.map(o =>
@@ -27,6 +27,10 @@ $('orgs').innerHTML = ORG_IDS.map(o =>
 $('teams').innerHTML = ORG_IDS.map(o =>
   `<div class="team-row"><span>${ORGS[o].label}</span><input data-org="${o}" placeholder="${o}/dev" spellcheck="false" autocomplete="off"></div>`).join('');
 for (const input of document.querySelectorAll('#teams input')) input.value = teams[input.dataset.org] || '';
+
+$('autoFetchText').textContent = `Refresh the last result every ${AUTO_FETCH_MINUTES} minutes`;
+$('autoFetch').checked = autoFetch;
+$('autoFetch').onchange = () => saveSettings({ autoFetch: $('autoFetch').checked });
 
 // Text size sliders (percent in the UI, factor in storage). Saved right away, like the popup's own toggles.
 for (const [id, value] of [['popupScale', popupScale], ['pageScale', pageScale]]) {

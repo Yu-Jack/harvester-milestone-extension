@@ -1,5 +1,5 @@
 // Answers the content script's lookups (PR → upstream issue, issue → PRs) with a short in-memory cache,
-// and refreshes the popup's last result in the background every AUTO_FETCH_MINUTES.
+// and refreshes the popup's last result in the background every AUTO_FETCH_MINUTES (if on in Options).
 
 import { AUTO_FETCH_MINUTES, getIssuePRs, getPR, listPRs, rate } from '../lib/index.js';
 import { getSettings, loadIssueCache, saveIssueCache, saveSettings } from '../shared/storage.js';
@@ -43,18 +43,24 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
 const ALARM = 'autoFetch';
 
-// Re-creating an alarm resets its timer, so only create it when missing (the worker starts often).
-chrome.alarms.get(ALARM).then(a => {
+/** The alarm exists only while background refresh is on (Options). */
+async function syncAlarm() {
+  const { autoFetch: on } = await getSettings(['autoFetch']);
+  const a = await chrome.alarms.get(ALARM);
+  if (!on) { if (a) await chrome.alarms.clear(ALARM); return; }
+  // Re-creating an alarm resets its timer, so only create it when missing (the worker starts often).
   if (!a || a.periodInMinutes !== AUTO_FETCH_MINUTES) chrome.alarms.create(ALARM, { periodInMinutes: AUTO_FETCH_MINUTES });
-});
+}
+syncAlarm();
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && 'autoFetch' in ch) syncAlarm(); });
 
 /**
- * Re-fetch what the popup last showed (same orgs / reviewer / teams). Skipped without a token (REST: 60/hour)
- * or when there's nothing to refresh yet.
+ * Re-fetch what the popup last showed (same orgs / reviewer / teams). Skipped when turned off in Options, without
+ * a token (REST: 60/hour), or when there's nothing to refresh yet.
  */
 async function autoFetch() {
-  const { token, last } = await getSettings(['token', 'last']);
-  if (!token || !last) return;
+  const { token, last, autoFetch: on } = await getSettings(['token', 'last', 'autoFetch']);
+  if (!on || !token || !last) return;
   const { reviewer, orgs, teams } = last;
   try {
     const prs = await listPRs(token, { orgs, reviewer, teams, warm: last.prs });
