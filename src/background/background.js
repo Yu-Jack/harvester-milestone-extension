@@ -1,7 +1,8 @@
-// Answers the content script's lookups (PR → upstream issue, issue → PRs) with a short in-memory cache.
+// Answers the content script's lookups (PR → upstream issue, issue → PRs) with a short in-memory cache,
+// and refreshes the popup's last result in the background every AUTO_FETCH_MINUTES.
 
-import { getIssuePRs, getPR } from '../lib/index.js';
-import { getSettings, loadIssueCache, saveIssueCache } from '../shared/storage.js';
+import { AUTO_FETCH_MINUTES, getIssuePRs, getPR, listPRs, rate } from '../lib/index.js';
+import { getSettings, loadIssueCache, saveIssueCache, saveSettings } from '../shared/storage.js';
 
 const TTL = 5 * 60 * 1000; // per page; the worker is often stopped sooner, which also clears it
 const cache = new Map();
@@ -36,3 +37,33 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   handle(msg).then(sendResponse);
   return true; // async response
 });
+
+// ---------- background refresh ----------
+
+const ALARM = 'autoFetch';
+
+// Re-creating an alarm resets its timer, so only create it when missing (the worker starts often).
+chrome.alarms.get(ALARM).then(a => {
+  if (!a || a.periodInMinutes !== AUTO_FETCH_MINUTES) chrome.alarms.create(ALARM, { periodInMinutes: AUTO_FETCH_MINUTES });
+});
+
+/**
+ * Re-fetch what the popup last showed (same reviewer / team). Skipped without a token (REST: 60/hour)
+ * or when there's nothing to refresh yet.
+ */
+async function autoFetch() {
+  const { token, last } = await getSettings(['token', 'last']);
+  if (!token || !last) return;
+  const { reviewer, team } = last;
+  try {
+    const prs = await listPRs(token, { reviewer, team });
+    // The popup may have fetched something else meanwhile; don't overwrite a newer result.
+    const { last: now } = await getSettings(['last']);
+    if (now && now.at > last.at) return;
+    await saveSettings({ last: { prs, reviewer, team, at: new Date().toISOString(), rate: { ...rate }, auto: true } });
+  } catch (e) {
+    console.warn('auto fetch failed:', e.message); // keep the previous result; the next alarm retries
+  }
+}
+
+chrome.alarms.onAlarm.addListener(a => { if (a.name === ALARM) return autoFetch(); });

@@ -44,12 +44,12 @@ export function listHTML(prs, ctx) {
     `<div class="sep">No milestone</div>` + group(g.none, ctx);
 }
 
-/** "35 PRs · 37 bot hidden · fetched 15:37 · API 27/60" */
+/** "35 PRs · 37 bot hidden · updated 15:37 (auto) · API 27/60" */
 export function metaLine(last, shownCount) {
   const hidden = last.prs.length - shownCount;
   const r = last.rate;
   return [
-    `${shownCount} PRs`, hidden && `${hidden} bot hidden`, `fetched ${hhmm(last.at)}`,
+    `${shownCount} PRs`, hidden && `${hidden} bot hidden`, `updated ${hhmm(last.at)}${last.auto ? ' (auto)' : ''}`,
     r?.remaining != null && `API ${r.remaining}/${r.limit}`,
   ].filter(Boolean).join(' · ');
 }

@@ -7,3 +7,5 @@ export const MAIN_REPO = `${ORG}/harvester`;
 export const ISSUE_TTL = 30 * 60 * 1000;
 /** Max GraphQL requests in flight at once, across a whole run; keeps well under GitHub's secondary limits. */
 export const GQL_CONCURRENCY = 5;
+/** Background refresh of the popup's last result (with a token only). */
+export const AUTO_FETCH_MINUTES = 20;

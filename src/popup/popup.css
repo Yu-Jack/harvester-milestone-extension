@@ -44,6 +44,8 @@ header { position: sticky; top: 0; z-index: 1; background: #fff; border-bottom: 
 .tools .spacer { flex: 1; }
 #meta { margin-top: 4px; font-size: calc(11px * var(--fs, 1)); color: var(--muted); min-height: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #meta:empty { display: none; }
+#meta.flash { animation: meta-flash 2s ease-out; }
+@keyframes meta-flash { 0%, 30% { color: var(--fg, #1f2328); background: #fff3b0; } 100% { background: transparent; } }
 .chk.disabled { color: #8c959f; cursor: not-allowed; }
 .chk.disabled input { cursor: not-allowed; }
 .tools a { color: var(--muted); text-decoration: none; white-space: nowrap; } .tools a:hover { color: var(--blue); }

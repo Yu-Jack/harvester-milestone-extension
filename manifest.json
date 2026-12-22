@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "description": "List Harvester PRs by the milestone of their upstream issue, and show it on each PR page.",
   "permissions": [
-    "storage"
+    "storage",
+    "alarms"
   ],
   "host_permissions": [
     "https://api.github.com/*"

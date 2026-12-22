@@ -1,6 +1,6 @@
 // Popup entry point: wires the controls, fetches PRs on demand, renders the grouped list.
 
-import { ORG, listPRs, rate } from '../lib/index.js';
+import { AUTO_FETCH_MINUTES, ORG, listPRs, rate } from '../lib/index.js';
 import { loadIssueCache, saveIssueCache, saveSettings } from '../shared/storage.js';
 import { refreshMilestoneOptions, setupMilestonePicker, setupReviewerPicker } from './pickers.js';
 import { emptyHTML, errorHTML, listHTML, loadingHTML, metaLine, staleHint } from './render.js';
@@ -101,6 +101,22 @@ const reviewerPicker = setupReviewerPicker({ onInput: render, onSubmit: fetchPRs
 paintTeamToggle();
 refreshMilestoneOptions();
 if (!state.msCache || Date.now() - state.msCache.at > MILESTONES_TTL) loadOpenMilestones();
+
+// A background refresh landed (see background.js): show it, and flash the "updated" line once.
+chrome.storage.onChanged.addListener((ch, area) => {
+  const next = ch.last?.newValue;
+  if (area !== 'local' || !next || state.busy || next.at === state.last?.at) return;
+  state.last = next;
+  refreshMilestoneOptions();
+  render();
+  const meta = $('meta');
+  meta.classList.remove('flash');
+  void meta.offsetWidth; // restart the animation
+  meta.classList.add('flash');
+});
+$('meta').title = state.token
+  ? `Refreshed in the background every ${AUTO_FETCH_MINUTES} minutes (same reviewer / team). Fetch updates it now.`
+  : 'Add a token in Options to refresh in the background.';
 
 window.addEventListener('unhandledrejection', e => { out.innerHTML = errorHTML(e.reason?.message || e.reason); });
 window.addEventListener('error', e => { out.innerHTML = errorHTML(e.error?.message || e.message); });
