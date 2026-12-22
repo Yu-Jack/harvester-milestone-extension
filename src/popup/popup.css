@@ -69,6 +69,9 @@ header { position: sticky; top: 0; z-index: 1; background: #fff; border-bottom: 
 
 main { padding: 8px 12px 14px; }
 .msg { padding: 28px 8px; text-align: center; color: var(--muted); }
+.progress { width: 70%; height: 4px; margin: 12px auto 6px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.progress-fill { height: 100%; width: 0; background: var(--blue); border-radius: 2px; transition: width .2s ease-out; }
+.progress-text { font-size: calc(11px * var(--fs, 1)); font-variant-numeric: tabular-nums; min-height: 1.4em; }
 .msg.err { color: #d1242f; text-align: left; background: #ffebe9; border: 1px solid #ffcecb; border-radius: 6px; padding: 10px 12px; }
 
 details { border: 1px solid var(--border); border-radius: 8px; margin-top: 8px; background: #fff; }

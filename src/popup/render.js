@@ -78,6 +78,13 @@ export function orgTabsHTML(orgs, active, prsOf) {
 }
 
 export const loadingHTML = (orgs, reviewer, teams) =>
-  `<div class="msg">Loading open PRs in ${orgNames(orgs)}${reviewer ? ` for <b>${esc(reviewer)}</b>` : ''}${teams.length ? ` + ${teamNames(teams)}` : ''}…</div>`;
+  `<div class="msg">Loading open PRs in ${orgNames(orgs)}${reviewer ? ` for <b>${esc(reviewer)}</b>` : ''}${teams.length ? ` + ${teamNames(teams)}` : ''}…` +
+  '<div class="progress"><div class="progress-fill"></div></div><div class="progress-text">Searching…</div></div>';
+
+/** Status line under the loading bar, from listPRs' onProgress. */
+export function progressText({ phase, done, total, found }) {
+  if (phase === 'search') return `Searching… ${found ? `${found} PRs found` : ''}`;
+  return `${phase === 'details' ? 'Loading PR details' : 'Looking up upstream issues'} ${done} / ${total}`;
+}
 export const emptyHTML = '<div class="msg">Pick a milestone, optionally a reviewer, then press <b>Fetch</b>.</div>';
 export const errorHTML = message => `<div class="msg err">${esc(message)}</div>`;

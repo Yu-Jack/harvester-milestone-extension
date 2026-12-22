@@ -3,7 +3,7 @@
 import { AUTO_FETCH_MINUTES, listPRs, mainRepoOf, orgOf, rate, warmFrom } from '../lib/index.js';
 import { loadIssueCache, saveIssueCache, saveSettings, upgradeLast } from '../shared/storage.js';
 import { refreshMilestoneOptions, setupMilestonePickers, setupReviewerPicker } from './pickers.js';
-import { emptyHTML, errorHTML, listHTML, loadingHTML, metaLine, orgTabsHTML, staleHint } from './render.js';
+import { emptyHTML, errorHTML, listHTML, loadingHTML, metaLine, orgTabsHTML, progressText, staleHint } from './render.js';
 import { $, activeTeams, configuredTeams, prOrg, state, typedReviewer, visiblePRs } from './state.js';
 
 const out = $('out');
@@ -68,6 +68,21 @@ function paintTeamToggle() {
 
 // ---------- fetching ----------
 
+/** onProgress for listPRs: moves the loading bar, at most once per frame. */
+function showProgress() {
+  let latest = null;
+  return p => {
+    if (latest === null) requestAnimationFrame(() => {
+      const fill = out.querySelector('.progress-fill');
+      if (fill) fill.style.width = `${Math.round(latest.fraction * 100)}%`;
+      const text = out.querySelector('.progress-text');
+      if (text) text.textContent = progressText(latest);
+      latest = null;
+    });
+    latest = p;
+  };
+}
+
 async function fetchPRs() {
   if (state.busy) return;
   const reviewer = typedReviewer();
@@ -84,7 +99,9 @@ async function fetchPRs() {
   out.innerHTML = loadingHTML(orgs, reviewer, teams);
   const issueCache = await loadIssueCache();
   try {
-    const prs = await listPRs(state.token, { orgs, reviewer, teams, cache: issueCache, warm: warmFrom(state.last, { orgs, reviewer, teams }) });
+    const prs = await listPRs(state.token, {
+      orgs, reviewer, teams, cache: issueCache, warm: warmFrom(state.last, { orgs, reviewer, teams }), onProgress: showProgress(),
+    });
     state.last = { prs, reviewer, orgs, teams, at: new Date().toISOString(), rate: { ...rate } };
     await saveSettings({ last: state.last });
     refreshMilestoneOptions();

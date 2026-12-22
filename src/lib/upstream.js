@@ -47,7 +47,7 @@ async function resolveRefRest(ref, cache) {
 }
 
 /** Without a token every lookup costs a request, so stop at the first non-Epic issue. */
-async function findIssuesRest(prs, cache) {
+async function findIssuesRest(prs, cache, onDone) {
   await pool(prs, 6, async pr => {
     pr.issues = [];
     for (const ref of candidateRefs(pr).slice(0, 4)) {
@@ -56,6 +56,7 @@ async function findIssuesRest(prs, cache) {
       pr.issues.push(issue);
       if (!isEpic(issue)) break;
     }
+    onDone(pr);
   });
 }
 
@@ -100,11 +101,11 @@ export async function findIssuesGql(token, prs, resolve = refResolver(token)) {
 /**
  * Sets on each PR: issues (all referenced issues), upstream (primary = first non-Epic issue) and
  * upstreamMilestone. Drops the raw body / closing refs afterwards. PRs that already have pr.issues (resolved
- * while loading, see pulls.js) aren't looked up again.
+ * while loading, see pulls.js) aren't looked up again. onDone(pr): each PR looked up (no token only).
  */
-export async function attachUpstream(token, prs, cache = new Map()) {
+export async function attachUpstream(token, prs, cache = new Map(), onDone = () => {}) {
   if (token) await findIssuesGql(token, prs);
-  else await findIssuesRest(prs, cache);
+  else await findIssuesRest(prs, cache, onDone);
   for (const pr of prs) {
     pr.upstream = pr.issues.find(i => !isEpic(i)) || pr.issues[0] || null;
     pr.upstreamMilestone = pr.upstream?.milestone?.title || null;
