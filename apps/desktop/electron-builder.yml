@@ -1,6 +1,5 @@
 appId: io.harvester.upstream-milestone
 productName: Harvester Upstream Milestone
-executableName: harvester-upstream-milestone
 electronVersion: "45.8.2"
 npmRebuild: false
 directories:
@@ -25,6 +24,7 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
 linux:
+  executableName: harvester-upstream-milestone
   icon: build/icon.png
   category: Development
   artifactName: harvester-upstream-milestone-${version}-${arch}.${ext}

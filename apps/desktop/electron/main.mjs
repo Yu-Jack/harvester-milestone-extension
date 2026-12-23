@@ -13,6 +13,7 @@ import {
 } from '@harvester-milestone/core';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+app.setName('Harvester Upstream Milestone');
 
 // ---------- Local JSON store (with OS keychain/DPAPI encryption for GitHub token) ----------
 
