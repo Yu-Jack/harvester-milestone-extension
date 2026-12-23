@@ -1,5 +1,6 @@
 appId: io.harvester.upstream-milestone
 productName: Harvester Upstream Milestone
+executableName: harvester-upstream-milestone
 electronVersion: "35.7.5"
 npmRebuild: false
 directories:
