@@ -1,0 +1,19 @@
+{
+  "name": "harvester-milestone",
+  "private": true,
+  "version": "0.2.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:ext": "npm --workspace=@harvester-milestone/extension run build",
+    "dev:ext": "npm --workspace=@harvester-milestone/extension run dev",
+    "dev:desktop": "npm --workspace=@harvester-milestone/desktop run dev",
+    "build:desktop": "npm --workspace=@harvester-milestone/desktop run build",
+    "dist:desktop:dir": "npm --workspace=@harvester-milestone/desktop run dist:dir",
+    "dist:desktop:mac": "npm --workspace=@harvester-milestone/desktop run dist:mac",
+    "dist:desktop:win": "npm --workspace=@harvester-milestone/desktop run dist:win",
+    "build": "npm run build:ext && npm run build:desktop"
+  }
+}

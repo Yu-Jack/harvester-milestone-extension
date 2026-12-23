@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+apps/extension/dist/
+apps/desktop/dist-renderer/
+apps/desktop/dist-electron/
+apps/desktop/release/
+*.log
