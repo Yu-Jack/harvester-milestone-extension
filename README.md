@@ -16,10 +16,9 @@ List open **Harvester** and **Longhorn** PRs grouped by the milestone of their u
 
 Download the latest release from [GitHub Releases](https://github.com/Yu-Jack/harvester-milestone-extension/releases/latest):
 
-- **macOS (Apple Silicon)** — download via `curl` to avoid macOS browser quarantine warnings:
+- **macOS (Apple Silicon)** — install or update directly to `/Applications` (avoids macOS browser quarantine warnings):
   ```bash
-  DMG_URL=$(curl -fsSL https://api.github.com/repos/Yu-Jack/harvester-milestone-extension/releases/latest | grep -o 'https://[^"]*\.dmg' | head -n 1)
-  curl -fL "$DMG_URL" -o /tmp/Harvester-Upstream-Milestone.dmg && open /tmp/Harvester-Upstream-Milestone.dmg
+  curl -fsSL https://raw.githubusercontent.com/Yu-Jack/harvester-milestone-extension/main/install.sh | sh
   ```
   *(If downloaded via a browser and macOS says the app is "damaged", run `xattr -cr "/Applications/Harvester Upstream Milestone.app"` once.)*
 - **Windows**: download and run the `.exe` installer or portable `.exe`.
