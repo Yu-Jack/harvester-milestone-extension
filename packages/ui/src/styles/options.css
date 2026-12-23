@@ -1,0 +1,43 @@
+.options-page {
+  font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  max-width: 560px;
+  margin: 40px auto;
+  padding: 0 16px;
+  color: #1f2328;
+}
+.options-form {
+  font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #1f2328;
+}
+.options-form label.opt-label { display: block; font-weight: 600; margin: 16px 0 6px; }
+.options-form input[type="text"],
+.options-form input[type="password"] {
+  width: 100%; box-sizing: border-box; padding: 6px 8px;
+  border: 1px solid #d0d7de; border-radius: 6px; font: inherit;
+}
+.options-form .opt-save {
+  margin-top: 16px; padding: 6px 14px; border-radius: 6px;
+  border: 1px solid #1f883d; background: #1f883d; color: #fff;
+  font-weight: 600; cursor: pointer;
+}
+.options-form .opt-save:hover { background: #1a7f37; }
+.options-form .orgs { display: flex; gap: 18px; }
+.options-form .orgs label,
+.options-form .team-row { display: flex; align-items: center; gap: 6px; font-weight: 400; margin: 0; }
+.options-form .orgs input { width: auto; }
+.options-form .team-row { margin-bottom: 6px; }
+.options-form .team-row span { flex: 0 0 80px; color: #59636e; }
+.options-form .opt-hint { color: #59636e; font-size: 12px; margin-top: 4px; line-height: 1.45; }
+.options-form .opt-status { margin-left: 10px; color: #1a7f37; }
+.options-form .opt-status.err { color: #d1242f; }
+.options-form .scale { display: flex; align-items: center; gap: 10px; }
+.options-form .scale input { flex: 1; padding: 0; }
+.options-form .scale output { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.options-form .check { display: flex; align-items: center; gap: 6px; font-weight: 400; }
+.options-form .check input { width: auto; margin: 0; }
+.options-form .scale button {
+  margin: 0; padding: 2px 8px; border-radius: 6px;
+  background: #f6f8fa; color: #1f2328; border: 1px solid #d0d7de;
+  font: inherit; font-weight: 400; cursor: pointer;
+}
+.options-form .scale button:hover { background: #eaeef2; }
