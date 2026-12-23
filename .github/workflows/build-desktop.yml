@@ -1,4 +1,4 @@
-name: Build Desktop & Extension
+name: Build Windows & Extension
 
 on:
   workflow_dispatch:
@@ -28,18 +28,8 @@ jobs:
           name: harvester-milestone-extension
           path: apps/extension/harvester-milestone-extension.zip
 
-  build-desktop:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-            cmd: npm run dist:desktop:mac
-            artifact: harvester-milestone-desktop-macos
-          - os: windows-latest
-            cmd: npm run dist:desktop:win
-            artifact: harvester-milestone-desktop-windows
-    runs-on: ${{ matrix.os }}
+  build-windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -47,18 +37,16 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: ${{ matrix.cmd }}
+      - run: npm run dist:desktop:win
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.artifact }}
+          name: harvester-milestone-desktop-windows
           path: |
-            apps/desktop/release/*.dmg
-            apps/desktop/release/*.zip
             apps/desktop/release/*.exe
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-extension, build-desktop]
+    needs: [build-extension, build-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write

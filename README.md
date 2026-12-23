@@ -38,12 +38,16 @@ npm run dev:ext            # Watch mode
 
 Load in Chrome: `chrome://extensions` → **Developer mode** → **Load unpacked** → select `apps/extension/dist`.
 
-## Releases (GitHub Actions)
+## Releases
 
 Workflow: [`.github/workflows/build-desktop.yml`](.github/workflows/build-desktop.yml)
 
-- **Manual build**: run via GitHub Actions **Run workflow** to build and download artifacts for Chrome Extension, macOS, and Windows.
-- **Tag release**: push a `v*` tag (e.g. `v0.2.0`) to automatically build all targets and publish a GitHub Release with `.dmg`, `.zip`, `.exe`, and the extension zip attached.
+- **macOS + Trigger Release (recommended)**: run locally on macOS:
+  ```bash
+  make release v0.2.0
+  ```
+  This builds the macOS `.dmg` & `.zip`, creates/pushes the tag if needed, and uploads them to the GitHub Release. GitHub Actions then automatically builds and attaches the Windows `.exe` and Chrome Extension `.zip` to the same Release.
+- **Manual CI build**: run via GitHub Actions **Run workflow** to build Windows and Chrome Extension artifacts.
 
 ## Project Structure
 
