@@ -1,0 +1,32 @@
+{
+  "name": "@harvester-milestone/desktop",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "main": "dist-electron/main.mjs",
+  "description": "Desktop app for listing Harvester / Longhorn PRs by upstream issue milestone.",
+  "author": "Harvester",
+  "scripts": {
+    "build:renderer": "vite build",
+    "build:main": "node scripts/build-electron.mjs",
+    "build": "npm run build:renderer && npm run build:main",
+    "dev": "node scripts/dev.mjs",
+    "start": "npm run build && electron .",
+    "dist:dir": "npm run build && electron-builder --dir",
+    "dist:mac": "npm run build && electron-builder --mac",
+    "dist:win": "npm run build && electron-builder --win"
+  },
+  "dependencies": {
+    "@harvester-milestone/core": "*",
+    "@harvester-milestone/ui": "*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "35.7.5",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.25.0",
+    "vite": "^6.2.0"
+  }
+}
