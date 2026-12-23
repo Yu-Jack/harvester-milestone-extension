@@ -12,7 +12,21 @@ List open **Harvester** and **Longhorn** PRs grouped by the milestone of their u
 
 > Works without a GitHub token (60 req/hr unauthenticated). Add a read-only token in Options for higher limits, GraphQL review details, team requests, and background refresh.
 
-## Quick Start
+## Install (GitHub Releases)
+
+Download the latest release from [GitHub Releases](https://github.com/Yu-Jack/harvester-milestone-extension/releases/latest):
+
+- **macOS (Apple Silicon)** — download via `curl` to avoid macOS browser quarantine warnings:
+  ```bash
+  DMG_URL=$(curl -fsSL https://api.github.com/repos/Yu-Jack/harvester-milestone-extension/releases/latest | grep -o 'https://[^"]*\.dmg' | head -n 1)
+  curl -fL "$DMG_URL" -o /tmp/Harvester-Upstream-Milestone.dmg && open /tmp/Harvester-Upstream-Milestone.dmg
+  ```
+  *(If downloaded via a browser and macOS says the app is "damaged", run `xattr -cr "/Applications/Harvester Upstream Milestone.app"` once.)*
+- **Windows**: download and run the `.exe` installer or portable `.exe`.
+- **Ubuntu (amd64)**: install the `.deb` (`sudo apt install ./harvester-upstream-milestone-*.deb`) or run the `.AppImage`.
+- **Chrome Extension**: unzip `harvester-milestone-extension.zip` → `chrome://extensions` → **Developer mode** → **Load unpacked**.
+
+## Development
 
 ```bash
 npm install
