@@ -27,6 +27,7 @@ nsis:
 linux:
   icon: build/icon.png
   category: Development
+  artifactName: harvester-upstream-milestone-${version}-${arch}.${ext}
   target:
     - target: AppImage
       arch:
@@ -34,3 +35,5 @@ linux:
     - target: deb
       arch:
         - x64
+deb:
+  packageName: harvester-upstream-milestone
