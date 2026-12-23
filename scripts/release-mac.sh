@@ -50,4 +50,4 @@ else
 fi
 
 echo "==> Done! macOS assets uploaded to ${TAG}."
-echo "    CI will automatically attach Windows (.exe) and Extension (.zip) once finished."
+echo "    CI will automatically attach Windows (.exe), Ubuntu amd64 (.deb/.AppImage), and Extension (.zip) once finished."

@@ -1,6 +1,6 @@
 # Harvester Upstream Milestone
 
-List open **Harvester** and **Longhorn** PRs grouped by the milestone of their upstream issue (`harvester/harvester`, `longhorn/longhorn`), available as both a **Chrome Extension** and a **Desktop App (macOS / Windows)**.
+List open **Harvester** and **Longhorn** PRs grouped by the milestone of their upstream issue (`harvester/harvester`, `longhorn/longhorn`), available as both a **Chrome Extension** and a **Desktop App (macOS / Windows / Ubuntu amd64)**.
 
 ## Features
 
@@ -20,13 +20,14 @@ npm install
 node node_modules/electron/install.js
 ```
 
-### Desktop App (macOS & Windows)
+### Desktop App (macOS, Windows & Ubuntu amd64)
 
 ```bash
 npm run dev:desktop        # Run in dev mode
 npm run dist:desktop:dir   # Unpacked local build (apps/desktop/release/)
 npm run dist:desktop:mac   # macOS .dmg & .zip
 npm run dist:desktop:win   # Windows .exe (installer & portable)
+npm run dist:desktop:linux # Ubuntu amd64 .AppImage & .deb
 ```
 
 ### Chrome Extension
@@ -46,8 +47,8 @@ Workflow: [`.github/workflows/build-desktop.yml`](.github/workflows/build-deskto
   ```bash
   make release v0.2.0
   ```
-  This builds the macOS `.dmg` & `.zip`, creates/pushes the tag if needed, and uploads them to the GitHub Release. GitHub Actions then automatically builds and attaches the Windows `.exe` and Chrome Extension `.zip` to the same Release.
-- **Manual CI build**: run via GitHub Actions **Run workflow** to build Windows and Chrome Extension artifacts.
+  This builds the macOS `.dmg` & `.zip`, creates/pushes the tag if needed, and uploads them to the GitHub Release. GitHub Actions then automatically builds and attaches the Windows `.exe`, Ubuntu amd64 `.deb` / `.AppImage`, and Chrome Extension `.zip` to the same Release.
+- **Manual CI build**: run via GitHub Actions **Run workflow** to build Windows, Ubuntu amd64, and Chrome Extension artifacts.
 
 ## Project Structure
 

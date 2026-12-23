@@ -14,6 +14,7 @@
     "dist:desktop:dir": "npm --workspace=@harvester-milestone/desktop run dist:dir",
     "dist:desktop:mac": "npm --workspace=@harvester-milestone/desktop run dist:mac",
     "dist:desktop:win": "npm --workspace=@harvester-milestone/desktop run dist:win",
+    "dist:desktop:linux": "npm --workspace=@harvester-milestone/desktop run dist:linux",
     "build": "npm run build:ext && npm run build:desktop"
   }
 }
