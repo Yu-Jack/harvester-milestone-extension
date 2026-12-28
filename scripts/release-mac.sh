@@ -15,6 +15,36 @@ fi
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+VERSION="${TAG#v}"
+VERSION_FILES=(
+  "package.json"
+  "packages/core/package.json"
+  "packages/ui/package.json"
+  "apps/extension/package.json"
+  "apps/extension/manifest.json"
+  "apps/desktop/package.json"
+)
+
+echo "==> Syncing version to ${VERSION}..."
+node -e '
+const fs = require("fs");
+const [version, ...files] = process.argv.slice(1);
+for (const file of files) {
+  const data = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (data.version !== version) {
+    data.version = version;
+    fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\n");
+  }
+}
+' "$VERSION" "${VERSION_FILES[@]}"
+
+if ! git diff --quiet -- "${VERSION_FILES[@]}"; then
+  echo "==> Committing version bump to ${TAG}..."
+  git add "${VERSION_FILES[@]}"
+  git commit -s -m "chore: bump version to ${TAG}"
+  git push origin HEAD
+fi
+
 echo "==> Building macOS desktop app for ${TAG}..."
 rm -f apps/desktop/release/*.dmg apps/desktop/release/*.zip
 npm run dist:desktop:mac
@@ -53,7 +83,6 @@ echo "==> Done! macOS assets uploaded to ${TAG}."
 echo "    CI will automatically attach Windows (.exe), Ubuntu amd64 (.deb/.AppImage), and Extension (.zip) once finished."
 
 # Update local Homebrew tap cask if present
-VERSION="${TAG#v}"
 DMG_FILE=$(ls apps/desktop/release/*-arm64.dmg 2>/dev/null | head -n 1 || true)
 TAP_DIR="${HOMEBREW_TAP_DIR:-$HOME/Documents/project/homebrew-tap}"
 CASK_FILE="$TAP_DIR/Casks/harvester-upstream-milestone.rb"
