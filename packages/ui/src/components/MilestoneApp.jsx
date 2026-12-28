@@ -8,10 +8,12 @@ import {
   isBot,
   listPRs,
   mainRepoOf,
+  matchPR,
   newerVersion,
   normMs,
   orgLabel,
   orgOf,
+  parseSearchQuery,
   rate,
   upgradeLast,
   warmFrom,
@@ -23,8 +25,11 @@ import { MilestonePickers } from './MilestonePickers.jsx';
 import { OptionsView } from './OptionsView.jsx';
 import { LoadingView, PrList, StaleHint, formatMetaLine } from './PrList.jsx';
 import { ReviewerPicker } from './ReviewerPicker.jsx';
+import { SearchBar } from './SearchBar.jsx';
 
 const MILESTONES_TTL = 6 * 3600 * 1000;
+const IS_MAC = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent);
+const SEARCH_SHORTCUT = IS_MAC ? '⌘K' : 'Ctrl+K';
 
 const prOrg = pr => pr.org || orgOf(pr.repository.nameWithOwner);
 
@@ -58,11 +63,46 @@ export function MilestoneApp() {
   const [errorMsg, setErrorMsg] = useState('');
   const [metaFlashKey, setMetaFlashKey] = useState(0);
   const [showOptionsModal, setShowOptionsModal] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const busyRef = useRef(false);
   const lastAtRef = useRef(null);
+  const searchInputRef = useRef(null);
   useEffect(() => { busyRef.current = busy; }, [busy]);
   useEffect(() => { lastAtRef.current = last?.at || null; }, [last]);
+
+  const openSearch = useCallback(() => {
+    setSearchOpen(true);
+    requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    });
+  }, []);
+
+  const closeSearch = useCallback(() => {
+    setSearchQuery('');
+    setSearchOpen(false);
+    searchInputRef.current?.blur();
+  }, []);
+
+  // Global Cmd+K / Ctrl+K shortcut to open & focus PR search
+  useEffect(() => {
+    const onKeyDown = e => {
+      if (showOptionsModal) return;
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openSearch();
+        return;
+      }
+      if (e.key === 'Escape' && (searchOpen || searchQuery) && document.activeElement !== searchInputRef.current) {
+        e.preventDefault();
+        closeSearch();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showOptionsModal, searchOpen, searchQuery, openSearch, closeSearch]);
 
   // Install instant tooltips once
   useEffect(() => installTooltips({ prefix: 'tip' }), []);
@@ -193,11 +233,25 @@ export function MilestoneApp() {
   const activeOrg = orgs.includes(orgTab) ? orgTab : orgs[0];
   const inTab = useCallback(p => !multi || prOrg(p) === activeOrg, [multi, activeOrg]);
 
-  const shownPRs = useMemo(() => visiblePRs.filter(inTab), [visiblePRs, inTab]);
-  const hiddenCount = useMemo(
-    () => (last?.prs ? last.prs.filter(inTab).length - shownPRs.length : 0),
-    [last, inTab, shownPRs]
+  const searchTokens = useMemo(() => parseSearchQuery(searchQuery), [searchQuery]);
+  const filteredVisiblePRs = useMemo(
+    () => (searchTokens.length ? visiblePRs.filter(p => matchPR(p, searchTokens)) : visiblePRs),
+    [visiblePRs, searchTokens]
   );
+
+  const tabPRs = useMemo(() => visiblePRs.filter(inTab), [visiblePRs, inTab]);
+  const shownPRs = useMemo(() => filteredVisiblePRs.filter(inTab), [filteredVisiblePRs, inTab]);
+  const hiddenCount = useMemo(
+    () => (last?.prs ? last.prs.filter(inTab).length - tabPRs.length : 0),
+    [last, inTab, tabPRs]
+  );
+  const otherOrgMatches = useMemo(() => {
+    if (!multi || !searchTokens.length) return [];
+    return orgs
+      .filter(o => o !== activeOrg)
+      .map(org => ({ org, count: filteredVisiblePRs.filter(p => prOrg(p) === org).length }))
+      .filter(x => x.count > 0);
+  }, [multi, searchTokens, orgs, activeOrg, filteredVisiblePRs]);
 
   const handlePickMilestone = useCallback(async (org, value) => {
     const next = { ...effectiveTargets, [org]: value };
@@ -368,6 +422,15 @@ export function MilestoneApp() {
 
           <span className="spacer" />
 
+          <button
+            type="button"
+            className={`link-btn search-trigger${searchOpen || searchQuery ? ' on' : ''}`}
+            data-tip={`Filter PRs by title, @author, #number, or repo (${SEARCH_SHORTCUT})`}
+            onClick={() => (searchOpen && !searchQuery ? closeSearch() : openSearch())}
+          >
+            Search <kbd>{SEARCH_SHORTCUT}</kbd>
+          </button>
+
           {platform.capabilities.openInTab && (
             <button type="button" className="link-btn" data-tip="Open in a tab" onClick={() => platform.openInTab?.()}>
               Open in tab
@@ -385,19 +448,31 @@ export function MilestoneApp() {
           </button>
         </div>
 
+        {(searchOpen || searchQuery) && (
+          <SearchBar
+            inputRef={searchInputRef}
+            value={searchQuery}
+            onChange={setSearchQuery}
+            onClose={closeSearch}
+            matched={shownPRs.length}
+            total={tabPRs.length}
+            shortcutLabel={SEARCH_SHORTCUT}
+          />
+        )}
+
         <div
           id="meta"
           key={metaFlashKey}
           className={metaFlashKey > 0 ? 'flash' : undefined}
           data-tip={metaTitle}
         >
-          {!busy && last ? formatMetaLine(last, shownPRs, hiddenCount) : ''}
+          {!busy && last ? formatMetaLine(last, shownPRs, hiddenCount, searchTokens.length ? tabPRs.length : null) : ''}
         </div>
 
         {!busy && last && multi && (
           <nav id="orgTabs" className="org-tabs" role="tablist">
             {orgs.map(org => {
-              const prs = visiblePRs.filter(p => prOrg(p) === org);
+              const prs = filteredVisiblePRs.filter(p => prOrg(p) === org);
               const waiting = prs.filter(p => p.myReview?.tier === 0).length;
               const isOn = org === activeOrg;
               return (
@@ -430,7 +505,15 @@ export function MilestoneApp() {
             {last && last.reviewer === typedReviewer && (
               <>
                 <div className="sep">Last result</div>
-                <PrList prs={shownPRs} target={effectiveTargets[activeOrg] || ''} team={activeTeamForTab} />
+                <PrList
+                  prs={shownPRs}
+                  target={effectiveTargets[activeOrg] || ''}
+                  team={activeTeamForTab}
+                  searchQuery={searchQuery}
+                  searchTokens={searchTokens}
+                  otherOrgMatches={otherOrgMatches}
+                  onSwitchOrg={handleSwitchTab}
+                />
               </>
             )}
           </>
@@ -439,7 +522,15 @@ export function MilestoneApp() {
         ) : (
           <>
             <StaleHint last={last} reviewer={typedReviewer} teams={activeTeams} orgs={orgs} />
-            <PrList prs={shownPRs} target={effectiveTargets[activeOrg] || ''} team={activeTeamForTab} />
+            <PrList
+              prs={shownPRs}
+              target={effectiveTargets[activeOrg] || ''}
+              team={activeTeamForTab}
+              searchQuery={searchQuery}
+              searchTokens={searchTokens}
+              otherOrgMatches={otherOrgMatches}
+              onSwitchOrg={handleSwitchTab}
+            />
           </>
         )}
       </main>

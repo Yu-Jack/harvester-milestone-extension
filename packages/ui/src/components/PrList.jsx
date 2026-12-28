@@ -4,11 +4,14 @@ import { PrRow } from './PrRow.jsx';
 
 const hhmm = iso => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
-export function formatMetaLine(last, shown, hidden) {
+export function formatMetaLine(last, shown, hidden, totalInTab) {
   if (!last) return '';
   const r = last.rate;
+  const countLabel = totalInTab != null && totalInTab !== shown.length
+    ? `${shown.length} / ${totalInTab} PRs`
+    : `${shown.length} PRs`;
   return [
-    `${shown.length} PRs`,
+    countLabel,
     hidden && `${hidden} bot hidden`,
     `updated ${hhmm(last.at)}${last.auto ? ' (auto)' : ''}`,
     r?.remaining != null && `API ${r.remaining}/${r.limit}`,
@@ -97,9 +100,9 @@ function ReviewSummary({ prs }) {
   );
 }
 
-function MilestoneGroup({ group, target, team, isTarget = false, defaultOpen = false }) {
+function MilestoneGroup({ group, target, team, isTarget = false, defaultOpen = false, forceOpen = false, searchTokens }) {
   return (
-    <details className={isTarget ? 'target' : undefined} open={defaultOpen || undefined}>
+    <details className={isTarget ? 'target' : undefined} open={forceOpen || defaultOpen || undefined}>
       <summary>
         {isTarget && '🎯 '}
         {group.title}
@@ -109,7 +112,7 @@ function MilestoneGroup({ group, target, team, isTarget = false, defaultOpen = f
       {group.prs.length > 0 ? (
         <ul>
           {group.prs.map(pr => (
-            <PrRow key={`${pr.repository.nameWithOwner}#${pr.number}`} pr={pr} target={target} team={team} />
+            <PrRow key={`${pr.repository.nameWithOwner}#${pr.number}`} pr={pr} target={target} team={team} searchTokens={searchTokens} />
           ))}
         </ul>
       ) : (
@@ -119,21 +122,78 @@ function MilestoneGroup({ group, target, team, isTarget = false, defaultOpen = f
   );
 }
 
-export function PrList({ prs, target, team }) {
+export function PrList({ prs, target, team, searchQuery = '', searchTokens = [], otherOrgMatches = [], onSwitchOrg }) {
+  const isFiltering = searchTokens.length > 0;
+  if (isFiltering && prs.length === 0) {
+    return (
+      <div className="msg search-empty">
+        <div>
+          No PRs matching <b>{searchQuery.trim()}</b>.
+        </div>
+        {otherOrgMatches.length > 0 && (
+          <div className="search-other-orgs">
+            Found in:{' '}
+            {otherOrgMatches.map(({ org, count }, i) => (
+              <React.Fragment key={org}>
+                {i > 0 && ' · '}
+                <button type="button" className="link-btn" onClick={() => onSwitchOrg?.(org)}>
+                  {orgLabel(org)} ({count})
+                </button>
+              </React.Fragment>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const g = groupPRs(prs, target);
+  const keyPrefix = isFiltering ? 'filter:' : '';
+  const showTarget = !isFiltering || g.target.prs.length > 0;
+  const showNone = !isFiltering || g.none.prs.length > 0;
+
   return (
     <>
-      <MilestoneGroup key={`target:${g.target.title}`} group={g.target} target={target} team={team} isTarget defaultOpen />
+      {showTarget && (
+        <MilestoneGroup
+          key={`${keyPrefix}target:${g.target.title}`}
+          group={g.target}
+          target={target}
+          team={team}
+          isTarget
+          defaultOpen
+          forceOpen={isFiltering}
+          searchTokens={searchTokens}
+        />
+      )}
       {g.others.length > 0 && (
         <>
           <div className="sep">Other milestones</div>
           {g.others.map(x => (
-            <MilestoneGroup key={`other:${x.title}`} group={x} target={target} team={team} />
+            <MilestoneGroup
+              key={`${keyPrefix}other:${x.title}`}
+              group={x}
+              target={target}
+              team={team}
+              forceOpen={isFiltering}
+              searchTokens={searchTokens}
+            />
           ))}
         </>
       )}
-      <div className="sep">No milestone</div>
-      <MilestoneGroup key="none" group={g.none} target={target} team={team} />
+      {showNone && (
+        <>
+          <div className="sep">No milestone</div>
+          <MilestoneGroup
+            key={`${keyPrefix}none`}
+            group={g.none}
+            target={target}
+            team={team}
+            forceOpen={isFiltering}
+            searchTokens={searchTokens}
+          />
+        </>
+      )}
     </>
   );
 }

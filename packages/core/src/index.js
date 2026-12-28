@@ -7,6 +7,7 @@ export { listPRs, getPR, warmFrom } from './pulls.js';
 export { compareVersions, latestVersion, newerVersion, RELEASES_URL } from './update.js';
 export { getIssuePRs } from './issue-prs.js';
 export { groupPRs } from './group.js';
+export { parseSearchQuery, matchPR, highlightTerms } from './search.js';
 export { TIER } from './reviews.js';
 export { esc, isBot } from './util.js';
 export { DEFAULTS, LEGACY, upgradeSetting, upgradeLast, deserializeIssueCache, serializeIssueCache, parseTeam } from './settings.js';
