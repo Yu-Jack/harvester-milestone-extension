@@ -16,7 +16,11 @@ List open **Harvester** and **Longhorn** PRs grouped by the milestone of their u
 
 Download the latest release from [GitHub Releases](https://github.com/Yu-Jack/harvester-milestone-extension/releases/latest):
 
-- **macOS (Apple Silicon)** — install or update directly to `/Applications` (avoids macOS browser quarantine warnings):
+- **macOS (Apple Silicon)** — install or update via Homebrew (recommended, automatically clears macOS quarantine):
+  ```bash
+  brew install --cask Yu-Jack/tap/harvester-upstream-milestone
+  ```
+  Upgrade with `brew upgrade --cask harvester-upstream-milestone`, or install without Homebrew via:
   ```bash
   curl -fsSL https://raw.githubusercontent.com/Yu-Jack/harvester-milestone-extension/main/install.sh | sh
   ```

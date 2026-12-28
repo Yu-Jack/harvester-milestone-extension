@@ -51,3 +51,29 @@ fi
 
 echo "==> Done! macOS assets uploaded to ${TAG}."
 echo "    CI will automatically attach Windows (.exe), Ubuntu amd64 (.deb/.AppImage), and Extension (.zip) once finished."
+
+# Update local Homebrew tap cask if present
+VERSION="${TAG#v}"
+DMG_FILE=$(ls apps/desktop/release/*-arm64.dmg 2>/dev/null | head -n 1 || true)
+TAP_DIR="${HOMEBREW_TAP_DIR:-$HOME/Documents/project/homebrew-tap}"
+CASK_FILE="$TAP_DIR/Casks/harvester-upstream-milestone.rb"
+
+if [[ -n "$DMG_FILE" ]]; then
+  DMG_SHA256=$(shasum -a 256 "$DMG_FILE" | awk '{print $1}')
+  if [[ -f "$CASK_FILE" ]]; then
+    echo "==> Updating Homebrew tap cask ($CASK_FILE) to ${VERSION}..."
+    sed -i '' -E "s/^  version \".*\"/  version \"${VERSION}\"/" "$CASK_FILE"
+    sed -i '' -E "s/^  sha256 \".*\"/  sha256 \"${DMG_SHA256}\"/" "$CASK_FILE"
+    if ! git -C "$TAP_DIR" diff --quiet -- "Casks/harvester-upstream-milestone.rb"; then
+      git -C "$TAP_DIR" add "Casks/harvester-upstream-milestone.rb"
+      git -C "$TAP_DIR" commit -s -m "chore(harvester-upstream-milestone): bump to ${VERSION}"
+      git -C "$TAP_DIR" push origin main
+      echo "==> Homebrew tap updated and pushed."
+    else
+      echo "==> Homebrew tap cask already up to date."
+    fi
+  else
+    echo "==> Note: Homebrew tap not found at ${TAP_DIR}."
+    echo "    Update Casks/harvester-upstream-milestone.rb manually: version=${VERSION}, sha256=${DMG_SHA256}"
+  fi
+fi
